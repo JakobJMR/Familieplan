@@ -57,9 +57,9 @@ function dayBlock(d, t) {
       ${evs
         .map((e) => {
           const yrs = yearsSince(e, d);
-          return `<li class="event" data-event="${esc(e.id)}">
+          return `<li class="event ${e.source === 'google' ? 'from-google' : ''}" data-event="${esc(e.id)}">
             <span class="pe">${esc(e.emoji)}</span>
-            <span class="pt">${esc(e.title)}${yrs ? ` <small>(${yrs} år)</small>` : ''}${e.note ? `<small class="note">${esc(e.note)}</small>` : ''}</span>
+            <span class="pt">${esc(e.title)}${yrs ? ` <small>(${yrs} år)</small>` : ''}${e.source === 'google' ? '<span class="src-tag" title="Hentet fra Google Kalender">G</span>' : ''}${e.note ? `<small class="note">${esc(e.note)}</small>` : ''}</span>
             ${e.start ? `<span class="time">${esc(e.start)}${e.end ? '–' + esc(e.end) : ''}</span>` : ''}
             <span class="whos">${whoBadges(e.members)}</span>
           </li>`;

@@ -7,7 +7,7 @@ import { emptyState, pickEmoji } from '../components.js';
 import { hasAI } from '../ai.js';
 import { backend, base64ToBlob, MAX_FILE_MB } from '../backend.js';
 import { readOnce, SCHEMAS, loadText, askFromTexts, AI_MAX_MB } from '../docs.js';
-import { compressImage, readQR } from '../media.js';
+import { compressImage, readQR, scanQRLive } from '../media.js';
 import { kr } from '../finance.js';
 
 const CATS = {
@@ -300,21 +300,41 @@ function manualSourcePicker(title, onSource) {
     `<h2 class="modal-title">${esc(title)}</h2>
      <div class="source-grid">
        <label class="upload small"><input type="file" accept="application/pdf" hidden data-src-pdf><span class="upload-emoji">📄</span><b>PDF</b><span class="muted">Lastet ned bruksanvisning</span></label>
-       <label class="upload small"><input type="file" accept="image/*" capture="environment" hidden data-src-qr><span class="upload-emoji">🔳</span><b>QR-kode</b><span class="muted">Ta bilde av koden</span></label>
+       <button type="button" class="upload small" data-scan-qr><span class="upload-emoji">🔳</span><b>QR-kode</b><span class="muted">Skann med kameraet</span></button>
+       <input type="file" accept="image/*" capture="environment" hidden data-src-qr>
      </div>
      <form class="quick-add" data-src-link style="margin-top:12px"><input name="url" type="url" placeholder="…eller lim inn lenke (https://…)"><button class="btn primary" type="submit">Les</button></form>
      <p class="hint">AI leser bruksanvisningen én gang og lagrer en oppsummering med feilsøking og vedlikehold. Lenker må være offentlige (ikke bak innlogging).</p>
      <div class="modal-actions"><span class="spacer"></span><button class="btn ghost" data-close>Avbryt</button></div>`,
     (root, close) => {
       root.querySelector('[data-src-pdf]').onchange = (e) => e.target.files[0] && (close(), onSource({ file: e.target.files[0] }));
-      root.querySelector('[data-src-qr]').onchange = async (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        const text = await readQR(f).catch(() => null);
-        if (!text) return toast('Fant ingen QR-kode. Prøv igjen litt nærmere.', 'error');
+      const bruk = (text) => {
         if (!/^https?:\/\//i.test(text)) return toast(`QR-koden er ikke en lenke: ${text.slice(0, 60)}`, 'error');
         close();
         onSource({ url: text, kind: 'qr' });
+      };
+
+      const filInput = root.querySelector('[data-src-qr]');
+
+      // Kamera først: en levende skanner treffer langt bedre enn ett enkelt bilde,
+      // fordi den får mange forsøk og brukeren ser med en gang om den sikter riktig.
+      root.querySelector('[data-scan-qr]').onclick = async () => {
+        try {
+          const text = await scanQRLive();
+          if (text) bruk(text);
+        } catch (err) {
+          toast(err.message, 'error');
+          filInput.click(); // uten kamera: ta bilde i stedet
+        }
+      };
+
+      filInput.onchange = async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        toast('Leser koden …');
+        const text = await readQR(f).catch(() => null);
+        if (!text) return toast('Fant ingen QR-kode i bildet. Gå nærmere, så koden fyller mesteparten av ruta.', 'error');
+        bruk(text);
       };
       root.querySelector('[data-src-link]').onsubmit = (e) => {
         e.preventDefault();

@@ -784,3 +784,74 @@ button.upload { font: inherit; color: inherit; }
 .ovw-hit .card-title { margin-bottom: 8px; }
 .ovw-gaps { margin-top: 18px; }
 .ovw-gap-list { color: var(--ink-2); line-height: 1.9; }
+
+/* ---------- Ingen zoom ved dobbelttrykk ----------
+   iOS og Android venter ca. 300 ms etter et trykk for å se om det kommer et
+   til, og tolker i så fall to raske trykk som «zoom inn». Taster du koden fort,
+   zoomer skjermen i stedet for å registrere sifrene.
+
+   touch-action: manipulation slår av nettopp dobbelttrykk-zoom, men beholder
+   rulling og knipe-zoom. Derfor ikke user-scalable=no i viewport – det ville
+   tatt fra folk muligheten til å forstørre i det hele tatt. */
+
+button,
+summary,
+label.upload,
+.chip,
+.check,
+[role='button'],
+input[type='checkbox'],
+input[type='radio'] {
+  touch-action: manipulation;
+}
+
+/* Kodeskjermen tastes raskt og er den verste: her fjernes også
+   tekstmarkering og den blå trykkflekken, som ellers blinker opp
+   og kan utløse forstørrelsesglasset på iOS. */
+.gate,
+.pinpad,
+.pin-key {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+/* ---------- QR-skanner over hele skjermen ---------- */
+.qr-scan {
+  position: fixed; inset: 0; z-index: 100;
+  background: #000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 24px);
+  touch-action: manipulation;
+}
+.qr-scan video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover;
+}
+.qr-frame {
+  position: relative; z-index: 1;
+  width: min(72vw, 300px); aspect-ratio: 1;
+  border: 3px solid rgba(255, 255, 255, .9);
+  border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45);
+}
+.qr-tip {
+  position: relative; z-index: 1;
+  margin-top: 22px; color: #fff; font-weight: 600; text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+.qr-cancel {
+  position: relative; z-index: 1;
+  margin-top: 14px; color: #fff; border: 1px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .35);
+}
+
+/* Hendelser hentet fra Google */
+.src-tag {
+  display: inline-block; margin-left: 6px; padding: 0 5px;
+  font-size: .64rem; font-weight: 700; line-height: 1.45;
+  border-radius: 4px; vertical-align: middle;
+  background: var(--surface-2); color: var(--ink-3);
+}
+.event.from-google .pe { opacity: .85; }

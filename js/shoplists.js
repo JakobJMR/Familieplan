@@ -18,7 +18,7 @@ const PRESETS = {
   annet: [],
 };
 
-export const DEFAULT_LIST = { id: 'main', name: 'Handleliste', emoji: '🛒', kind: 'norge', toPantry: true, order: 0 };
+export const DEFAULT_LIST = { id: 'main', name: 'Handleliste', emoji: '🛒', kind: 'norge', toPantry: true, reusable: false, order: 0 };
 
 export function allLists() {
   const lists = [...state.lists];
@@ -68,6 +68,17 @@ export function addItem(listId, rawName, emoji) {
   const e = emoji || guessEmoji(nice);
   learn(list.kind || 'annet', nice, e);
   return upsert('shopping', { name: nice, emoji: e, done: false, listId: list.id });
+}
+
+/**
+ * Nullstiller avhakingen på en gjenbrukbar liste. Varene blir stående, slik at
+ * den samme lista kan brukes om igjen uke etter uke.
+ * Returnerer antallet som ble hentet fram igjen.
+ */
+export function resetList(listId) {
+  const done = itemsIn(listById(listId).id).filter((x) => x.done);
+  done.forEach((x) => upsert('shopping', { ...x, done: false }));
+  return done.length;
 }
 
 /** Forslag for en liste: det familien pleier å kjøpe på denne typen liste, ellers standardforslag. */

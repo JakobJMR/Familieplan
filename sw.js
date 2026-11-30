@@ -2,12 +2,12 @@
 // Bare appens egne filer caches. Data fra Firebase, Gemini, Yr osv. går alltid direkte.
 // Øk VERSION når du endrer filer, så alle enheter får den nye versjonen.
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `familie-${VERSION}`;
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest', './icons/icon-192.png',
   './js/app.js', './js/config.js', './js/backend.js', './js/store.js', './js/util.js', './js/logic.js', './js/finance.js', './js/push.js',
-  './js/ai.js', './js/ai-extra.js', './js/docs.js', './js/media.js', './js/shoplists.js', './js/pin.js', './js/vendor/extras.js', './js/emoji.js', './js/components.js', './js/vendor/firebase.js',
+  './js/ai.js', './js/ai-extra.js', './js/docs.js', './js/media.js', './js/shoplists.js', './js/export.js', './js/pin.js', './js/vendor/extras.js', './js/emoji.js', './js/components.js', './js/vendor/firebase.js',
   './js/views/assistant.js', './js/views/calendar.js', './js/views/dashboard.js', './js/views/economy.js', './js/views/editors.js',
   './js/views/food.js', './js/views/house.js', './js/views/wine.js', './js/views/products.js', './js/views/pantry.js', './js/views/gate.js', './js/views/insurance.js', './js/views/meals.js', './js/views/more.js',
   './js/views/onboarding.js', './js/views/settings.js', './js/views/shopping.js', './js/views/tasks.js', './js/views/widgets.js',
