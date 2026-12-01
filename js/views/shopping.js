@@ -7,6 +7,33 @@ import { emptyState, pickEmoji } from '../components.js';
 import { KINDS, allLists, listById, itemsIn, openCount, addItem, suggestions, resetList } from '../shoplists.js';
 import { exportList } from '../export.js';
 import { addToPantry } from './pantry.js';
+import { renderBeredskap, bindBeredskap } from './beredskap.js';
+import { status as beredskapStatus } from '../beredskap.js';
+
+// Handlelister og beredskap deler denne skjermen: samme håndbevegelse, og
+// det som mangler i beredskapen skal kunne skyves rett over på handlelista.
+let mode = 'handel';
+try {
+  mode = sessionStorage.getItem('fd.shopMode') || 'handel';
+} catch {
+  /* ignorer */
+}
+const setMode = (m) => {
+  mode = m;
+  try {
+    sessionStorage.setItem('fd.shopMode', m);
+  } catch {
+    /* ignorer */
+  }
+};
+
+function segmenter() {
+  const mangler = beredskapStatus().mangler;
+  return `<div class="seg-tabs">
+    <button class="seg ${mode === 'handel' ? 'on' : ''}" data-mode="handel">🛒 Handlelister</button>
+    <button class="seg ${mode === 'beredskap' ? 'on' : ''}" data-mode="beredskap">🧯 Beredskap${mangler ? ` <span class="chip-count">${mangler}</span>` : ''}</button>
+  </div>`;
+}
 
 let current = 'main';
 try {
@@ -24,6 +51,8 @@ const setCurrent = (id) => {
 };
 
 export function renderShopping() {
+  if (mode === 'beredskap') return segmenter() + renderBeredskap();
+
   const lists = allLists();
   if (!lists.some((l) => l.id === current)) current = 'main';
   const list = listById(current);
@@ -33,6 +62,7 @@ export function renderShopping() {
   const sugg = suggestions(list.id);
 
   return `
+  ${segmenter()}
   <div class="list-tabs">
     ${lists.map((l) => `<button class="chip ${l.id === list.id ? 'on' : ''}" data-list="${esc(l.id)}">${esc(l.emoji || KINDS[l.kind]?.flag || '🛒')} ${esc(l.name)}${openCount(l.id) ? ` <span class="chip-count">${openCount(l.id)}</span>` : ''}</button>`).join('')}
     <button class="chip ghost-chip" data-new-list>＋ Ny liste</button>
@@ -78,6 +108,9 @@ function item(x) {
 }
 
 export function bindShopping(root, rerender) {
+  root.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => (setMode(b.dataset.mode), rerender())));
+  if (mode === 'beredskap') return bindBeredskap(root, rerender);
+
   const form = root.querySelector('[data-add]');
   form.onsubmit = (e) => {
     e.preventDefault();
