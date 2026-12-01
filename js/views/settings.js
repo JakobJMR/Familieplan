@@ -6,6 +6,7 @@ import { backend, isDemo } from '../backend.js';
 import { setPin, hasPin } from '../pin.js';
 import { pushState, enablePush, disablePush } from '../push.js';
 import { DEFAULT_MODEL, testKey } from '../ai.js';
+import { exportTasks, exportEventsDialog } from '../export.js';
 import {
   emptyHousehold, membersEditor, schedulesEditor, garbageEditor, holidaysEditor, placeEditor, bindEditors, validateDraft,
 } from './editors.js';
@@ -90,6 +91,18 @@ export function renderSettings() {
   <details class="card settings-section" data-static="gcal">
     <summary><span>📆 Kalenderimport fra Google</span><span class="chev">›</span></summary>
     <div class="sec-body">${gcalBox()}</div>
+  </details>
+
+  <details class="card settings-section" data-static="eksport">
+    <summary><span>📤 Eksport til HTML</span><span class="chev">›</span></summary>
+    <div class="sec-body">
+      <p class="muted">Lager en fil som virker uten nett, uten appen og uten innlogging. Fin å dele, skrive ut eller legge på hjemskjermen til noen som ikke har appen.</p>
+      <div class="row-btns">
+        <button class="btn ghost" data-export-tasks>✅ Gjøremål</button>
+        <button class="btn ghost" data-export-cal>📅 Kalender …</button>
+      </div>
+      <p class="hint">Gjøremålene kan hakes av i fila, og avhakingen huskes. Kalenderen spør om fra- og til-dato.</p>
+    </div>
   </details>
 
   <section class="card pad account">
@@ -196,6 +209,9 @@ export function bindSettings(root, rerender, onSignOut) {
     a.click();
     toast('Sikkerhetskopi lastet ned (uten forsikringsdokumentene og nøkler).');
   };
+  root.querySelector('[data-export-tasks]').onclick = () => exportTasks(state.tasks, state.household?.members || []);
+  root.querySelector('[data-export-cal]').onclick = () => exportEventsDialog(state.events, state.household?.members || []);
+
   root.querySelector('[data-reload]').onclick = () => location.reload();
   root.querySelector('[data-logout]').onclick = async () => {
     await backend.signOut();

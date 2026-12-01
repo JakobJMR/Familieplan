@@ -6,6 +6,7 @@ import { dayType, schedulesOn, eventsOn, garbageOnDay, involves, yearsSince } fr
 import { memberFilter, whoBadges, memberPicker, pickedMembers, pickEmoji } from '../components.js';
 import { EVENT_EMOJIS } from '../emoji.js';
 import { toggleTask } from './tasks.js';
+import { exportEventsDialog } from '../export.js';
 
 let weekStart = startOfWeek(today());
 let showSchedules = false;
@@ -19,7 +20,10 @@ export function renderCalendar() {
   return `
   <header class="view-head">
     <h1>📅 Kalender</h1>
-    <button class="btn primary" data-new-event>＋ Ny</button>
+    <div class="row-btns">
+      <button class="icon-btn" data-export-cal aria-label="Eksporter kalender som HTML" title="Eksporter som HTML">⬇️</button>
+      <button class="btn primary" data-new-event>＋ Ny</button>
+    </div>
   </header>
   ${memberFilter()}
   <div class="week-nav">
@@ -94,6 +98,7 @@ export function bindCalendar(root, rerender) {
     showSchedules = e.target.checked;
     rerender();
   };
+  root.querySelector('[data-export-cal]').onclick = () => exportEventsDialog(state.events, state.household?.members || []);
   root.querySelectorAll('[data-new-event]').forEach((b) => (b.onclick = () => eventModal({ date: b.dataset.newEvent || today() })));
   root.querySelectorAll('[data-event]').forEach((el) => {
     el.onclick = () => {
