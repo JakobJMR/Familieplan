@@ -4,8 +4,36 @@
 import { esc, openModal, confirmDialog, toast } from '../util.js';
 import { state, upsert, remove } from '../store.js';
 import { emptyState, pickEmoji } from '../components.js';
-import { KINDS, allLists, listById, itemsIn, openCount, addItem, suggestions } from '../shoplists.js';
+import { KINDS, allLists, listById, itemsIn, openCount, addItem, suggestions, resetList } from '../shoplists.js';
+import { exportList } from '../export.js';
 import { addToPantry } from './pantry.js';
+import { renderBeredskap, bindBeredskap } from './beredskap.js';
+import { status as beredskapStatus } from '../beredskap.js';
+
+// Handlelister og beredskap deler denne skjermen: samme håndbevegelse, og
+// det som mangler i beredskapen skal kunne skyves rett over på handlelista.
+let mode = 'handel';
+try {
+  mode = sessionStorage.getItem('fd.shopMode') || 'handel';
+} catch {
+  /* ignorer */
+}
+const setMode = (m) => {
+  mode = m;
+  try {
+    sessionStorage.setItem('fd.shopMode', m);
+  } catch {
+    /* ignorer */
+  }
+};
+
+function segmenter() {
+  const mangler = beredskapStatus().mangler;
+  return `<div class="seg-tabs">
+    <button class="seg ${mode === 'handel' ? 'on' : ''}" data-mode="handel">🛒 Handlelister</button>
+    <button class="seg ${mode === 'beredskap' ? 'on' : ''}" data-mode="beredskap">🧯 Beredskap${mangler ? ` <span class="chip-count">${mangler}</span>` : ''}</button>
+  </div>`;
+}
 
 let current = 'main';
 try {
@@ -23,6 +51,8 @@ const setCurrent = (id) => {
 };
 
 export function renderShopping() {
+  if (mode === 'beredskap') return segmenter() + renderBeredskap();
+
   const lists = allLists();
   if (!lists.some((l) => l.id === current)) current = 'main';
   const list = listById(current);
@@ -32,6 +62,7 @@ export function renderShopping() {
   const sugg = suggestions(list.id);
 
   return `
+  ${segmenter()}
   <div class="list-tabs">
     ${lists.map((l) => `<button class="chip ${l.id === list.id ? 'on' : ''}" data-list="${esc(l.id)}">${esc(l.emoji || KINDS[l.kind]?.flag || '🛒')} ${esc(l.name)}${openCount(l.id) ? ` <span class="chip-count">${openCount(l.id)}</span>` : ''}</button>`).join('')}
     <button class="chip ghost-chip" data-new-list>＋ Ny liste</button>
@@ -51,11 +82,21 @@ export function renderShopping() {
   ${
     done.length
       ? `<div class="done-head"><h2 class="section-title">I kurven <span class="count">${done.length}</span></h2>
-          <button class="btn ghost small" data-clear>${list.toPantry ? '🏠 Ferdig – legg i Hjemme' : '🧹 Fjern avhakede'}</button></div>
+          <button class="btn ghost small" data-clear>${
+            list.reusable ? (list.toPantry ? '↺ Ferdig – legg i Hjemme og nullstill' : '↺ Ferdig – nullstill lista') : list.toPantry ? '🏠 Ferdig – legg i Hjemme' : '🧹 Fjern avhakede'
+          }</button></div>
          <ul class="shop-list done">${done.map(item).join('')}</ul>`
       : ''
   }
-  <button class="btn ghost small" data-list-settings style="margin-top:14px">⚙️ Innstillinger for «${esc(list.name)}»</button>`;
+  ${
+    list.reusable && !done.length && open.length
+      ? '<p class="hint">↺ Gjenbrukbar liste: varene blir stående når du er ferdig, så lista er klar til neste gang.</p>'
+      : ''
+  }
+  <div class="row-btns" style="margin-top:14px">
+    <button class="btn ghost small" data-list-settings>⚙️ Innstillinger for «${esc(list.name)}»</button>
+    ${items.length ? '<button class="btn ghost small" data-export>⬇️ Eksporter som HTML</button>' : ''}
+  </div>`;
 }
 
 function item(x) {
@@ -67,6 +108,9 @@ function item(x) {
 }
 
 export function bindShopping(root, rerender) {
+  root.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => (setMode(b.dataset.mode), rerender())));
+  if (mode === 'beredskap') return bindBeredskap(root, rerender);
+
   const form = root.querySelector('[data-add]');
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -87,10 +131,31 @@ export function bindShopping(root, rerender) {
     };
   });
   root.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => editItem(state.shopping.find((i) => i.id === b.dataset.edit))));
+  root.querySelector('[data-export]')?.addEventListener('click', async () => {
+    const list = listById(current);
+    // Rekkefølgen i fila skal være den samme som på skjermen: uhandlet først
+    const alle = itemsIn(list.id);
+    const sortert = [...alle.filter((x) => !x.done), ...alle.filter((x) => x.done)];
+    await exportList(list, sortert).catch(() => toast('Klarte ikke lage fila.', 'error'));
+  });
+
   root.querySelector('[data-clear]')?.addEventListener('click', () => {
     const list = listById(current);
     const done = itemsIn(list.id).filter((x) => x.done);
     if (list.toPantry) done.forEach((x) => addToPantry(x.name, x.emoji));
+
+    if (list.reusable) {
+      // Varene blir stående – bare avhakingen nullstilles, så lista er klar til neste gang
+      resetList(list.id);
+      toast(
+        list.toPantry
+          ? `↺ ${done.length} varer lagt i Hjemme – lista er klar til neste gang`
+          : `↺ Lista er nullstilt – ${done.length} varer er klare igjen`,
+        'ok',
+      );
+      return;
+    }
+
     done.forEach((x) => remove('shopping', x.id));
     if (list.toPantry && done.length) toast(`🏠 ${done.length} varer lagt i Hjemme-lageret`, 'ok');
   });
@@ -109,6 +174,8 @@ function listModal(l, rerender) {
       <label class="field"><span>Type liste (styrer forslagene)</span>
         <select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${(l.kind || 'norge') === k ? 'selected' : ''}>${v.flag} ${v.label}</option>`).join('')}</select></label>
       <label class="toggle-line"><input type="checkbox" name="toPantry" ${l.toPantry ?? true ? 'checked' : ''}> Avhakede varer legges i «Hjemme»-lageret</label>
+      <label class="toggle-line"><input type="checkbox" name="reusable" ${l.reusable ? 'checked' : ''}> ↺ Gjenbrukbar liste – varene blir stående, bare avhakingen nullstilles</label>
+      <p class="hint">Passer for lister dere bruker om igjen: ukehandel, hyttetur, bleier og babyutstyr. Uten dette forsvinner varene når du er ferdig.</p>
       <div class="modal-actions">
         ${editing && l.id !== 'main' ? '<button type="button" class="btn danger ghost" data-delete>Slett lista</button>' : ''}
         <span class="spacer"></span>
@@ -129,7 +196,7 @@ function listModal(l, rerender) {
         e.preventDefault();
         const name = f.name.value.trim();
         if (!name) return toast('Gi lista et navn.', 'error');
-        const saved = upsert('lists', { ...l, name, emoji, kind: f.kind.value, toPantry: f.toPantry.checked, order: l.order ?? allLists().length });
+        const saved = upsert('lists', { ...l, name, emoji, kind: f.kind.value, toPantry: f.toPantry.checked, reusable: f.reusable.checked, order: l.order ?? allLists().length });
         setCurrent(saved.id);
         close();
         rerender();

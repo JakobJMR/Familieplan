@@ -3,7 +3,7 @@
 // Nøkkelen lages i Google AI Studio i et prosjekt UTEN betalingskort → kan aldri koste penger.
 
 import { state } from './store.js';
-import { today, fmtLong, addDays, weekday } from './util.js';
+import { today, fmtLong, addDays, weekday, toast } from './util.js';
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
 const FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
@@ -23,6 +23,41 @@ async function call(model, body, key) {
   return { res, json };
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Forbigående feil. 503 betyr «modellen er overbelastet akkurat nå», og er den
+// klart vanligste – den går nesten alltid over av seg selv i løpet av sekunder.
+// 429 står med vilje IKKE her: brukt opp kvote løses ikke av å vente, men av å
+// bytte til en lettere modell, og det gjør løkka under.
+const FORBIGAENDE = new Set([500, 502, 503, 504]);
+const PAUSER = [800, 2000, 4500, 9000]; // ca. 16 sekunder til sammen, med slingring
+
+/** Kaller modellen og prøver på nytt ved overbelastning og nettverksglipp. */
+async function callTalmodig(model, body, key) {
+  let siste;
+  for (let forsok = 0; ; forsok++) {
+    let r = null;
+    try {
+      r = await call(model, body, key);
+    } catch {
+      siste = { nett: true };
+    }
+
+    if (r?.res.ok) return r;
+    if (r && !FORBIGAENDE.has(r.res.status)) return r; // ekte feil – la den som kalte avgjøre
+
+    if (forsok >= PAUSER.length) break;
+    // Si fra én gang, slik at brukeren skjønner at appen ikke har hengt seg
+    if (forsok === 0) {
+      toast(r ? '⏳ Gemini er travel akkurat nå – prøver igjen …' : '⏳ Mistet nettet – prøver igjen …');
+    }
+    await sleep(PAUSER[forsok] * (0.75 + Math.random() * 0.5));
+    siste = r ? { status: r.res.status } : siste;
+  }
+  if (siste?.nett) throw new AIError('Fikk ikke kontakt med Gemini. Er du på nett?');
+  return { res: { ok: false, status: siste?.status || 503 }, json: {} };
+}
+
 /**
  * Sender en forespørsel til Gemini. parts: [{text}] eller [{inline_data:{mime_type,data}}].
  * Returnerer tekst, eller parset JSON når json=true.
@@ -40,12 +75,8 @@ export async function gemini({ parts, system, json = false, temperature = 0.3, t
   const models = [state.secrets?.geminiModel || DEFAULT_MODEL, ...FALLBACK_MODELS.filter((m) => m !== state.secrets?.geminiModel)];
   let last;
   for (const model of models) {
-    let r;
-    try {
-      r = await call(model, body, key);
-    } catch {
-      throw new AIError('Fikk ikke kontakt med Gemini. Er du på nett?');
-    }
+    // Hver modell får flere forsøk ved overbelastning før vi går videre til neste
+    const r = await callTalmodig(model, body, key);
     const { res, json: out } = r;
     if (res.ok) {
       const text = (out.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
@@ -55,12 +86,15 @@ export async function gemini({ parts, system, json = false, temperature = 0.3, t
     }
     last = { status: res.status, msg: out.error?.message || '' };
     // Modellen finnes ikke / er ikke tilgjengelig gratis → prøv neste. Kvote brukt opp → prøv lettere modell.
-    if (res.status === 404 || res.status === 429 || (res.status === 400 && /model/i.test(last.msg))) continue;
+    // Fortsatt overbelastet etter alle forsøkene → en annen modell er kanskje mindre travel.
+    if (res.status === 404 || res.status === 429 || FORBIGAENDE.has(res.status) || (res.status === 400 && /model/i.test(last.msg))) continue;
     break;
   }
   if (last?.status === 429) throw new AIError('Gratiskvoten til Gemini er brukt opp for nå. Prøv igjen om litt (kvoten fylles på daglig).');
   if (last?.status === 400 && /api key/i.test(last.msg)) throw new AIError('Gemini-nøkkelen er ugyldig. Sjekk den under Innstillinger → AI.');
   if (last?.status === 403) throw new AIError('Gemini-nøkkelen har ikke tilgang. Sjekk at den er laget i Google AI Studio.');
+  if (FORBIGAENDE.has(last?.status))
+    throw new AIError('Gemini er overbelastet akkurat nå. Appen prøvde flere ganger på flere modeller uten å komme gjennom – vent et par minutter og prøv igjen.');
   throw new AIError(`Gemini svarte med feil (${last?.status || '?'}). ${last?.msg || ''}`.trim());
 }
 

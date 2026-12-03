@@ -720,3 +720,266 @@ button.upload { font: inherit; color: inherit; }
 .doc-list li { display: flex; align-items: center; gap: 6px; }
 .shop-line { margin-bottom: 8px; }
 .shop-emojis-inline { font-size: 1.3rem; letter-spacing: 2px; }
+
+/* Gjøremål: søk, stikkord og notater */
+.task-search { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.task-search input {
+  flex: 1; min-width: 0; min-height: 48px; font-size: 1rem;
+  border-radius: 999px; padding-left: 18px;
+}
+.task-search input::-webkit-search-cancel-button { display: none; }
+.task-search .btn { min-width: 48px; min-height: 48px; padding: 0; font-size: 1.1rem; }
+
+.tag-bar { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; padding-bottom: 2px; }
+.tag-bar::-webkit-scrollbar { display: none; }
+.tag-bar .chip { flex: 0 0 auto; }
+@media (min-width: 760px) { .tag-bar { flex-wrap: wrap; overflow: visible; } }
+
+.tasks-actions { margin-bottom: 2px; }
+
+/* Tittelen kan nå ha utdrag og stikkord under seg */
+.task-row .task-main { align-items: flex-start; }
+.task-row .pe { line-height: 1.5; }
+.task-row .pt { display: flex; flex-direction: column; gap: 2px; }
+.task-note { font-weight: 500; color: var(--ink-2); font-size: .85rem; overflow-wrap: anywhere; }
+.row-tags { font-weight: 500; color: var(--ink-3); font-size: .78rem; }
+
+/* Notatrader: ingen avkryssing, dempet markør i stedet */
+.note-mark { width: 26px; text-align: center; font-size: 1.1rem; opacity: .65; flex: 0 0 auto; }
+.task-section.notes .section-title { color: var(--ink-2); }
+.note-row { background: var(--surface-2); }
+
+/* Velger for oppgave/notat i skjemaet */
+.kind-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.tag-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 14px; }
+.form textarea { resize: vertical; min-height: 92px; }
+
+/* Forsikring: samlet oversikt over dekning og egenandeler */
+.btn.wide { display: block; width: 100%; text-align: center; margin-bottom: 12px; }
+
+.ovw-table { display: flex; flex-direction: column; gap: 8px; }
+.ovw-head { display: none; }
+.ovw-row {
+  display: grid; grid-template-columns: 1fr; gap: 4px;
+  background: var(--surface); border-radius: var(--radius-s); box-shadow: var(--shadow);
+  padding: 12px 14px; color: inherit; text-decoration: none;
+}
+.ovw-name { font-weight: 600; }
+.ovw-name small { display: block; font-weight: 500; color: var(--ink-3); font-size: .82rem; }
+.ovw-row > span[data-label] { font-size: .9rem; color: var(--ink-2); }
+.ovw-row > span[data-label]::before {
+  content: attr(data-label) ": "; color: var(--ink-3); font-weight: 600; font-size: .82rem;
+}
+.ovw-ded { font-weight: 600; color: var(--ink) !important; overflow-wrap: anywhere; }
+.ovw-ded.missing { font-weight: 500; color: var(--ink-3) !important; font-style: italic; }
+
+@media (min-width: 760px) {
+  .ovw-head, .ovw-row { grid-template-columns: 2fr 2fr 1fr 1fr; gap: 12px; align-items: baseline; }
+  .ovw-head { display: grid; padding: 0 14px 4px; font-size: .82rem; font-weight: 600; color: var(--ink-3); }
+  .ovw-row > span[data-label]::before { content: none; }
+}
+
+.ovw-ded-line { margin: 0 0 10px; font-size: .95rem; }
+.ovw-hit { margin-bottom: 10px; }
+.ovw-hit .card-title { margin-bottom: 8px; }
+.ovw-gaps { margin-top: 18px; }
+.ovw-gap-list { color: var(--ink-2); line-height: 1.9; }
+
+/* ---------- Ingen zoom ved dobbelttrykk ----------
+   iOS og Android venter ca. 300 ms etter et trykk for å se om det kommer et
+   til, og tolker i så fall to raske trykk som «zoom inn». Taster du koden fort,
+   zoomer skjermen i stedet for å registrere sifrene.
+
+   touch-action: manipulation slår av nettopp dobbelttrykk-zoom, men beholder
+   rulling og knipe-zoom. Derfor ikke user-scalable=no i viewport – det ville
+   tatt fra folk muligheten til å forstørre i det hele tatt. */
+
+button,
+summary,
+label.upload,
+.chip,
+.check,
+[role='button'],
+input[type='checkbox'],
+input[type='radio'] {
+  touch-action: manipulation;
+}
+
+/* Kodeskjermen tastes raskt og er den verste: her fjernes også
+   tekstmarkering og den blå trykkflekken, som ellers blinker opp
+   og kan utløse forstørrelsesglasset på iOS. */
+.gate,
+.pinpad,
+.pin-key {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+/* ---------- QR-skanner over hele skjermen ---------- */
+.qr-scan {
+  position: fixed; inset: 0; z-index: 100;
+  background: #000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 24px);
+  touch-action: manipulation;
+}
+.qr-scan video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover;
+}
+.qr-frame {
+  position: relative; z-index: 1;
+  width: min(72vw, 300px); aspect-ratio: 1;
+  border: 3px solid rgba(255, 255, 255, .9);
+  border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45);
+}
+.qr-tip {
+  position: relative; z-index: 1;
+  margin-top: 22px; color: #fff; font-weight: 600; text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+.qr-cancel {
+  position: relative; z-index: 1;
+  margin-top: 14px; color: #fff; border: 1px solid rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .35);
+}
+
+/* Hendelser hentet fra Google */
+.src-tag {
+  display: inline-block; margin-left: 6px; padding: 0 5px;
+  font-size: .64rem; font-weight: 700; line-height: 1.45;
+  border-radius: 4px; vertical-align: middle;
+  background: var(--surface-2); color: var(--ink-3);
+}
+.event.from-google .pe { opacity: .85; }
+
+/* ── Beredskap ─────────────────────────────────────────────────────────── */
+
+/* Toppfanene som skiller handlelister fra beredskap */
+.seg-tabs {
+  display: flex; gap: 4px; padding: 4px; margin-bottom: 14px;
+  background: var(--surface-2); border-radius: var(--radius-s);
+}
+.seg {
+  flex: 1; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px;
+  background: none; color: var(--ink-2); font: inherit; font-size: .92rem; font-weight: 600;
+  cursor: pointer; touch-action: manipulation;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.seg.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.seg .chip-count { background: var(--warn-soft); color: var(--warn); }
+
+.bered-status .bs-topp { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.bered-status .card-title { margin-bottom: 2px; }
+.bs-tall { text-align: right; flex: 0 0 auto; line-height: 1.1; }
+.bs-tall b { font-size: 1.7rem; color: var(--brand); font-variant-numeric: tabular-nums; }
+.bs-tall span { display: block; font-size: .8rem; color: var(--ink-3); }
+.bs-bar {
+  height: 8px; margin: 12px 0 8px; border-radius: 999px;
+  background: var(--surface-2); overflow: hidden;
+}
+.bs-bar i { display: block; height: 100%; background: var(--brand); border-radius: 999px; transition: width .3s ease; }
+
+.bered-varsel { background: var(--warn-soft); border-color: transparent; }
+.bered-varsel.er-utgatt { background: var(--alert-soft); }
+.bs-utlop { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bs-utlop li { display: flex; align-items: center; gap: 10px; font-size: .94rem; }
+.bs-utlop .pt { flex: 1; }
+.bs-utlop .dato { color: var(--warn); font-weight: 600; font-size: .86rem; white-space: nowrap; }
+.bs-utlop .dato.over { color: var(--alert); }
+
+.section-title.bs-kat { margin-top: 20px; }
+.bs-item .pt { display: flex; flex-direction: column; gap: 2px; }
+.bs-detaljer { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .82rem; color: var(--ink-3); }
+.bs-detaljer .bs-utl.over { color: var(--alert); font-weight: 600; }
+.bs-notis {
+  font-size: .82rem; color: var(--ink-3); font-weight: 400;
+  white-space: normal; line-height: 1.35;
+}
+.bs-item.utgatt { border-color: var(--alert); }
+.bs-item.done .bs-notis { display: none; }
+
+.bs-notater { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bs-notater li {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s);
+  padding: 13px 15px; cursor: pointer; touch-action: manipulation;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.bs-notater b { font-size: .98rem; }
+.bs-notater span {
+  font-size: .89rem; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.bs-forslag { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* På nettbrett får statuskortet og varselet stå side om side */
+@media (min-width: 1000px) {
+  .bered-status, .bered-varsel { display: inline-block; width: calc(50% - 6px); vertical-align: top; }
+  .bered-varsel { margin-left: 8px; }
+}
+
+/* På handlelista betyr avhaket «kjøpt og ferdig», og varen strykes ut. I
+   beredskapen betyr det «dette har vi» – det skal se bekreftet ut, ikke
+   avlyst. Derfor tas overstrykingen og nedtoningen bort igjen her. */
+.bs-item.done .pt { text-decoration: none; color: var(--ink); }
+.bs-item.done .pe { opacity: 1; }
+.bs-item.done .bs-detaljer { color: var(--ink-3); }
+.bs-item.done { border-color: var(--brand-soft); }
+.bs-item.utgatt, .bs-item.done.utgatt { border-color: var(--alert); }
+.bs-item.utgatt .bs-utl.over { color: var(--alert); }
+
+/* ── Norgespris ───────────────────────────────────────────────────────── */
+
+.np-tabell { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.np-tabell tr { border-bottom: 1px solid var(--line); }
+.np-tabell tr:last-child { border-bottom: 0; }
+.np-tabell th {
+  text-align: left; font-weight: 500; font-size: .94rem; padding: 9px 0; color: var(--ink);
+}
+.np-tabell td {
+  text-align: right; font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 9px 0; white-space: nowrap;
+}
+.np-tabell tr.best th, .np-tabell tr.best td { color: var(--ok); }
+.np-tabell tr.best th::after { content: ' ✓'; }
+.np-tabell tr.dempet th, .np-tabell tr.dempet td { color: var(--ink-3); font-weight: 500; font-size: .88rem; }
+.np-enhet { font-size: .8rem; color: var(--ink-3); margin-top: 8px; }
+.np-sats { font-size: 1.5rem; font-weight: 700; margin-top: 6px; }
+.np-sats small { font-size: .8rem; font-weight: 500; color: var(--ink-3); }
+
+.np-spar {
+  margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-s);
+  background: var(--ok-soft); display: flex; flex-direction: column; gap: 3px;
+}
+.np-spar b { color: var(--ok); font-size: 1.05rem; }
+.np-spar span { font-size: .85rem; color: var(--ink-2); }
+.np-spar.taper { background: var(--warn-soft); }
+.np-spar.taper b { color: var(--warn); }
+
+.np-mer { margin-top: 12px; }
+.np-mer summary {
+  font-size: .85rem; color: var(--ink-3); cursor: pointer;
+  list-style: none; padding: 4px 0; touch-action: manipulation;
+}
+.np-mer summary::-webkit-details-marker { display: none; }
+.np-mer summary::after { content: ' ›'; display: inline-block; transition: transform .2s; }
+.np-mer[open] summary::after { transform: rotate(90deg); }
+.np-mer p { font-size: .85rem; color: var(--ink-2); margin-top: 8px; line-height: 1.45; }
+
+/* Kostnad i beredskapen */
+.bs-pris { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); }
+.bs-pris.anslag { font-weight: 500; color: var(--ink-3); }
+.bs-pris.mangler { color: var(--warn); font-weight: 500; }
+.bs-item.done .bs-pris { color: var(--ink-3); font-weight: 500; }
+
+.bs-kostnad { margin-top: 18px; }
+.bs-sum { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.bs-sum tr { border-bottom: 1px solid var(--line); }
+.bs-sum th { text-align: left; font-weight: 500; font-size: .95rem; padding: 9px 0; }
+.bs-sum td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; padding: 9px 0; white-space: nowrap; }
+.bs-sum tr.gjenstar th, .bs-sum tr.gjenstar td { color: var(--warn); }
+.bs-sum tr.total { border-bottom: 0; }
+.bs-sum tr.total th, .bs-sum tr.total td { font-size: 1.08rem; font-weight: 700; padding-top: 12px; }

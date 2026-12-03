@@ -6,6 +6,7 @@ import { dayType, schedulesOn, eventsOn, garbageOnDay, involves, yearsSince } fr
 import { memberFilter, whoBadges, memberPicker, pickedMembers, pickEmoji } from '../components.js';
 import { EVENT_EMOJIS } from '../emoji.js';
 import { toggleTask } from './tasks.js';
+import { exportEventsDialog } from '../export.js';
 
 let weekStart = startOfWeek(today());
 let showSchedules = false;
@@ -19,7 +20,10 @@ export function renderCalendar() {
   return `
   <header class="view-head">
     <h1>📅 Kalender</h1>
-    <button class="btn primary" data-new-event>＋ Ny</button>
+    <div class="row-btns">
+      <button class="icon-btn" data-export-cal aria-label="Eksporter kalender som HTML" title="Eksporter som HTML">⬇️</button>
+      <button class="btn primary" data-new-event>＋ Ny</button>
+    </div>
   </header>
   ${memberFilter()}
   <div class="week-nav">
@@ -57,9 +61,9 @@ function dayBlock(d, t) {
       ${evs
         .map((e) => {
           const yrs = yearsSince(e, d);
-          return `<li class="event" data-event="${esc(e.id)}">
+          return `<li class="event ${e.source === 'google' ? 'from-google' : ''}" data-event="${esc(e.id)}">
             <span class="pe">${esc(e.emoji)}</span>
-            <span class="pt">${esc(e.title)}${yrs ? ` <small>(${yrs} år)</small>` : ''}${e.note ? `<small class="note">${esc(e.note)}</small>` : ''}</span>
+            <span class="pt">${esc(e.title)}${yrs ? ` <small>(${yrs} år)</small>` : ''}${e.source === 'google' ? '<span class="src-tag" title="Hentet fra Google Kalender">G</span>' : ''}${e.note ? `<small class="note">${esc(e.note)}</small>` : ''}</span>
             ${e.start ? `<span class="time">${esc(e.start)}${e.end ? '–' + esc(e.end) : ''}</span>` : ''}
             <span class="whos">${whoBadges(e.members)}</span>
           </li>`;
@@ -94,6 +98,7 @@ export function bindCalendar(root, rerender) {
     showSchedules = e.target.checked;
     rerender();
   };
+  root.querySelector('[data-export-cal]').onclick = () => exportEventsDialog(state.events, state.household?.members || []);
   root.querySelectorAll('[data-new-event]').forEach((b) => (b.onclick = () => eventModal({ date: b.dataset.newEvent || today() })));
   root.querySelectorAll('[data-event]').forEach((el) => {
     el.onclick = () => {

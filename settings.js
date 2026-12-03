@@ -1,11 +1,12 @@
 // Innstillinger: husstandsoppsett, AI (Gemini), familiekode, sikkerhetskopi, konto.
 
-import { esc, toast, DAY_NAMES } from '../util.js';
+import { esc, toast, fmtLong, DAY_NAMES } from '../util.js';
 import { state, saveHousehold, saveSecrets, COLLECTIONS } from '../store.js';
 import { backend, isDemo } from '../backend.js';
 import { setPin, hasPin } from '../pin.js';
 import { pushState, enablePush, disablePush } from '../push.js';
 import { DEFAULT_MODEL, testKey } from '../ai.js';
+import { exportTasks, exportEventsDialog } from '../export.js';
 import {
   emptyHousehold, membersEditor, schedulesEditor, garbageEditor, holidaysEditor, placeEditor, bindEditors, validateDraft,
 } from './editors.js';
@@ -85,6 +86,23 @@ export function renderSettings() {
   <details class="card settings-section" data-static="push">
     <summary><span>🔔 Kveldsvarsel</span><span class="chev">›</span></summary>
     <div class="sec-body" data-push-box><p class="muted">Sjekker …</p></div>
+  </details>
+
+  <details class="card settings-section" data-static="gcal">
+    <summary><span>📆 Kalenderimport fra Google</span><span class="chev">›</span></summary>
+    <div class="sec-body">${gcalBox()}</div>
+  </details>
+
+  <details class="card settings-section" data-static="eksport">
+    <summary><span>📤 Eksport til HTML</span><span class="chev">›</span></summary>
+    <div class="sec-body">
+      <p class="muted">Lager en fil som virker uten nett, uten appen og uten innlogging. Fin å dele, skrive ut eller legge på hjemskjermen til noen som ikke har appen.</p>
+      <div class="row-btns">
+        <button class="btn ghost" data-export-tasks>✅ Gjøremål</button>
+        <button class="btn ghost" data-export-cal>📅 Kalender …</button>
+      </div>
+      <p class="hint">Gjøremålene kan hakes av i fila, og avhakingen huskes. Kalenderen spør om fra- og til-dato.</p>
+    </div>
   </details>
 
   <section class="card pad account">
@@ -191,6 +209,9 @@ export function bindSettings(root, rerender, onSignOut) {
     a.click();
     toast('Sikkerhetskopi lastet ned (uten forsikringsdokumentene og nøkler).');
   };
+  root.querySelector('[data-export-tasks]').onclick = () => exportTasks(state.tasks, state.household?.members || []);
+  root.querySelector('[data-export-cal]').onclick = () => exportEventsDialog(state.events, state.household?.members || []);
+
   root.querySelector('[data-reload]').onclick = () => location.reload();
   root.querySelector('[data-logout]').onclick = async () => {
     await backend.signOut();
@@ -199,6 +220,84 @@ export function bindSettings(root, rerender, onSignOut) {
 
   const pushBox = root.querySelector('[data-push-box]');
   if (pushBox) paintPushBox(pushBox);
+  bindGcal(root, rerender);
+}
+
+// ───────────── Kalenderimport fra Google ─────────────
+// Selve hentingen gjøres av den planlagte jobben, fordi Googles iCal-adresser
+// ikke lar en nettleser hente dem. Her bestemmes bare HVA som skal hentes.
+
+function gcalBox() {
+  const g = state.household?.gcal || {};
+  const fast = g.mode === 'fast';
+  const sist = state.household?.gcalStatus;
+  return `
+  <p class="muted">Hendelser fra en Google-kalender hentes inn og vises sammen med familiens egne, merket med <span class="src-tag">G</span>. De kan ikke endres her – rett dem i Google, så følger appen etter ved neste henting.</p>
+  <form class="form" data-gcal>
+    <label class="toggle-line"><input type="checkbox" name="enabled" ${g.enabled === false ? '' : 'checked'}> Hent inn hendelser fra Google</label>
+
+    <div class="kind-row" role="group" aria-label="Periode">
+      <button type="button" class="chip small ${fast ? '' : 'on'}" data-gmode="rullerende">↻ Rullerende</button>
+      <button type="button" class="chip small ${fast ? 'on' : ''}" data-gmode="fast">📅 Fast periode</button>
+    </div>
+
+    <div data-gwrap="rullerende" ${fast ? 'hidden' : ''}>
+      <label class="field"><span>Hvor langt bakover (dager)</span>
+        <input type="number" name="backDays" min="0" max="3650" value="${Number.isFinite(g.backDays) ? g.backDays : 30}"></label>
+      <label class="field"><span>Hvor langt framover (dager)</span>
+        <input type="number" name="forwardDays" min="1" max="3650" value="${Number.isFinite(g.forwardDays) ? g.forwardDays : 365}"></label>
+      <p class="hint">Vinduet følger dagens dato og flytter seg av seg selv, så du slipper å gjøre noe når tiden går.</p>
+    </div>
+
+    <div data-gwrap="fast" ${fast ? '' : 'hidden'}>
+      <label class="field"><span>Fra dato</span><input type="date" name="from" value="${esc(g.from || '')}"></label>
+      <label class="field"><span>Til dato</span><input type="date" name="to" value="${esc(g.to || '')}"></label>
+      <p class="hint">Henter bare denne perioden. Passer til en engangsimport – husk at den ikke flytter seg, så etter sluttdatoen kommer det ikke inn noe nytt.</p>
+    </div>
+
+    <div class="modal-actions"><span class="spacer"></span><button type="submit" class="btn primary">Lagre</button></div>
+  </form>
+  ${
+    sist?.lastSyncAt
+      ? `<p class="hint ok">✅ Sist hentet ${esc(fmtLong(sist.lastSyncAt.slice(0, 10)))}: ${sist.imported} hendelser i perioden ${esc(sist.from)} – ${esc(sist.to)}.</p>`
+      : '<p class="hint">Ingen henting er registrert ennå. Jobben kjører én gang i døgnet.</p>'
+  }`;
+}
+
+function bindGcal(root, rerender) {
+  const form = root.querySelector('[data-gcal]');
+  if (!form) return;
+  let mode = state.household?.gcal?.mode === 'fast' ? 'fast' : 'rullerende';
+
+  root.querySelectorAll('[data-gmode]').forEach((b) => {
+    b.onclick = () => {
+      mode = b.dataset.gmode;
+      root.querySelectorAll('[data-gmode]').forEach((o) => o.classList.toggle('on', o.dataset.gmode === mode));
+      root.querySelectorAll('[data-gwrap]').forEach((w) => (w.hidden = w.dataset.gwrap !== mode));
+    };
+  });
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    if (mode === 'fast') {
+      if (!f.from.value || !f.to.value) return toast('Velg både fra- og til-dato.', 'error');
+      if (f.to.value < f.from.value) return toast('Til-dato kan ikke være før fra-dato.', 'error');
+    }
+    saveHousehold({
+      ...state.household,
+      gcal: {
+        enabled: f.enabled.checked,
+        mode,
+        backDays: Math.max(0, Number(f.backDays.value) || 0),
+        forwardDays: Math.max(1, Number(f.forwardDays.value) || 365),
+        from: f.from.value || null,
+        to: f.to.value || null,
+      },
+    });
+    toast('📆 Lagret. Endringen slår inn ved neste henting.', 'ok');
+    rerender();
+  };
 }
 
 // ───────────── Kveldsvarsel ─────────────
