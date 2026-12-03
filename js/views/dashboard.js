@@ -5,6 +5,7 @@ import { state, member } from '../store.js';
 import { dayType, schedulesOn, eventsOn, notifications, taskBuckets, garbageOnDay } from '../logic.js';
 import { memberFilter, whoBadges } from '../components.js';
 import { weatherCard, powerCard } from './widgets.js';
+import { bindNorgespris } from './norgespris.js';
 import { eventModal } from './calendar.js';
 import { toggleTask } from './tasks.js';
 import { insuranceNotices } from './insurance.js';
@@ -207,6 +208,7 @@ export function renderDashboard() {
 }
 
 export function bindDashboard(root, go) {
+  bindNorgespris(root, () => go('hjem'));
   root.querySelector('[data-dinner]')?.addEventListener('click', () => mealModal(today()));
   root.querySelectorAll('[data-go]').forEach((el) => (el.onclick = () => go(el.dataset.go)));
   root.querySelectorAll('[data-event]').forEach((el) => {

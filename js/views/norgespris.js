@@ -3,8 +3,123 @@
 //
 // Regnestykket ligger i ../norgespris.js. Her er bare visningen.
 
-import { esc } from '../util.js';
+import { esc, openModal, confirmDialog, toast } from '../util.js';
+import { state } from '../store.js';
 import { sammenlign, vippepunktOre, harMva, TAK_KWH_MND, kr } from '../norgespris.js';
+import {
+  manedNokkel,
+  manedNavn,
+  manederBakover,
+  forMaaned,
+  regnUtMaaned,
+  slettMaaned,
+  aarsSum,
+} from '../stromhistorikk.js';
+
+/**
+ * Måned for måned. Bare måneder du har lagt inn forbruk for er regnet ut –
+ * en måned hentes først når du ber om den, fordi hver måned er tretti
+ * forespørsler mot prisarkivet.
+ */
+function manedsBolk(hh) {
+  const naa = manedNokkel();
+  const maneder = manederBakover(13).filter((m) => m <= naa);
+  const lagret = maneder.filter((m) => forMaaned(hh, m));
+  const aar = aarsSum(hh);
+
+  const rad = (m) => {
+    const d = forMaaned(hh, m);
+    const navn = manedNavn(m);
+    if (!d) {
+      return `<li class="np-m tom" data-maned="${m}">
+        <span class="np-m-navn">${esc(navn)}</span>
+        <span class="np-m-tom">legg inn kWh</span>
+        <span class="np-m-pil">›</span>
+      </li>`;
+    }
+    return `<li class="np-m ${d.paagaar ? 'paagaar' : ''}" data-maned="${m}">
+      <span class="np-m-navn">${esc(navn)}${d.paagaar ? ' <small>så langt</small>' : ''}</span>
+      <span class="np-m-kwh">${kr(d.kwh)} kWh</span>
+      <span class="np-m-spart ${d.spart < 0 ? 'minus' : ''}">${d.spart < 0 ? '−' : ''}${kr(Math.abs(d.spart))} kr</span>
+      <span class="np-m-pil">›</span>
+    </li>`;
+  };
+
+  return `<details class="np-mer np-maneder" ${lagret.length ? 'open' : ''}>
+    <summary>📅 Måned for måned${lagret.length ? ` <b>· ${kr(aar.spart)} kr i ${new Date().getFullYear()}</b>` : ''}</summary>
+    <ul class="np-mliste">${maneder.map(rad).join('')}</ul>
+    ${
+      lagret.length
+        ? `<p class="np-aar"><span>${aar.maneder} ${aar.maneder === 1 ? 'måned' : 'måneder'} i ${new Date().getFullYear()}</span><b>${kr(aar.spart)} kr</b></p>`
+        : '<p class="hint">Trykk på en måned og legg inn forbruket fra strømregninga. Da henter appen prisene for akkurat den måneden og regner ut hva Norgespris ville betydd.</p>'
+    }
+  </details>`;
+}
+
+/** Kobler månedsradene. Kalles fra der kortet tegnes. */
+export function bindNorgespris(root, rerender) {
+  root.querySelectorAll('[data-maned]').forEach((el) => {
+    el.onclick = () => manedModal(el.dataset.maned, rerender);
+  });
+}
+
+/** Skjema for én måned: forbruk inn, besparelse ut. */
+export function manedModal(nokkel, rerender) {
+  const hh = state.household || {};
+  const d = forMaaned(hh, nokkel);
+
+  openModal(
+    `<form class="form" novalidate>
+      <h2 class="modal-title">${esc(manedNavn(nokkel))}</h2>
+      <label class="field"><span>Forbruk denne måneden (kWh)</span>
+        <input inputmode="numeric" name="kwh" value="${d?.kwh ?? ''}" placeholder="f.eks. 1800" required></label>
+      <p class="hint">Tallet står på strømregninga. Appen henter prisene for denne måneden og regner ut resten.</p>
+      <div data-svar></div>
+      <div class="modal-actions">
+        ${d ? '<button type="button" class="btn danger ghost" data-slett>Fjern</button>' : ''}
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Lukk</button>
+        <button type="submit" class="btn primary">Regn ut</button>
+      </div>
+    </form>`,
+    (rot, close) => {
+      const form = rot.querySelector('form');
+      const svar = rot.querySelector('[data-svar]');
+      const knapp = form.querySelector('button[type=submit]');
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const kwh = Number(String(form.elements.kwh.value).replace(/\s/g, '').replace(',', '.'));
+        if (!Number.isFinite(kwh) || kwh <= 0) return toast('Skriv inn forbruket i kWh.', 'error');
+
+        knapp.disabled = true;
+        svar.innerHTML = '<p class="hint">Henter prisene for måneden …</p>';
+        try {
+          const r = await regnUtMaaned(hh, nokkel, kwh);
+          svar.innerHTML = `<div class="np-spar ${r.spart < 0 ? 'taper' : ''}">
+            <b>${r.spart < 0 ? `Norgespris ville kostet ${kr(Math.abs(r.spart))} kr mer` : `≈ ${kr(r.spart)} kr spart`}</b>
+            <span>Snittpris ${kr(r.snittOre)} øre · med strømstøtte ${kr(r.effektivOre)} øre · Norgespris ${kr(r.norgesprisOre)} øre${
+              r.hoppet ? ` · ${r.hoppet} ${r.hoppet === 1 ? 'dag' : 'dager'} manglet priser` : ''
+            }</span>
+          </div>`;
+          rerender?.();
+        } catch (feil) {
+          svar.innerHTML = `<p class="hint" style="color:var(--alert)">${esc(feil.message || 'Klarte ikke hente prisene.')}</p>`;
+        } finally {
+          knapp.disabled = false;
+        }
+      };
+
+      rot.querySelector('[data-slett]')?.addEventListener('click', async () => {
+        if (await confirmDialog(`Fjerne ${manedNavn(nokkel).toLowerCase()} fra historikken?`, 'Fjern')) {
+          close();
+          await slettMaaned(hh, nokkel);
+          rerender?.();
+        }
+      });
+    },
+  );
+}
 
 /**
  * Plukker spotpriser ut av det strømkortet allerede har hentet, i øre/kWh
@@ -90,6 +205,7 @@ export function norgesprisKort(hh = {}, kilde = null) {
     <p class="np-enhet">Alle tall er øre/kWh ${enhet}${paslag ? `, påslag ${kr(paslag, 0)} øre regnet med` : ''}.</p>
     ${bunn}
     ${r.overTaket ? `<p class="hint">Begge ordningene dekker bare 5 000 kWh i måneden. De siste ${kr(r.overTaket)} kWh betaler dere full pris for uansett.</p>` : ''}
+    ${manedsBolk(hh)}
     <details class="np-mer">
       <summary>Hva dette ikke sier</summary>
       <p>Nettleia kommer i tillegg, og den er den samme med begge ordningene. Tallene gjelder bare selve strømprisen.</p>
