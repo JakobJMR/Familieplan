@@ -7,6 +7,7 @@ import { state, upsert, remove } from '../store.js';
 import { taskBuckets, sortTasks, involves } from '../logic.js';
 import { memberFilter, whoBadges, memberPicker, pickedMembers, pickEmoji, emptyState } from '../components.js';
 import { TASK_EMOJIS, NOTE_EMOJIS } from '../emoji.js';
+import { exportTasks } from '../export.js';
 
 let showDone = false;
 let query = '';
@@ -104,6 +105,7 @@ export function renderTasks() {
   const head = `
   <header class="view-head">
     <h1>✅ Gjøremål</h1>
+    <button class="icon-btn" data-export-tasks aria-label="Eksporter gjøremål som HTML" title="Eksporter som HTML">⬇️</button>
   </header>
   ${memberFilter()}
   <div class="task-search">
@@ -155,6 +157,8 @@ export function renderTasks() {
 }
 
 export function bindTasks(root, rerender) {
+  root.querySelector('[data-export-tasks]').onclick = () => exportTasks(state.tasks, state.household?.members || []);
+
   const form = root.querySelector('[data-quick-task]');
   if (form)
     form.onsubmit = (e) => {

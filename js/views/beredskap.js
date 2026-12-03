@@ -6,6 +6,7 @@
 import { esc, openModal, confirmDialog, toast, fmtShort, today } from '../util.js';
 import { state } from '../store.js';
 import { pickEmoji } from '../components.js';
+import { exportBeredskap } from '../export.js';
 import {
   KATEGORIER,
   katById,
@@ -19,6 +20,7 @@ import {
   lagreVare,
   fjernVare,
   manglendePaHandleliste,
+  kostnader,
   notater,
   lagreNotat,
   slettNotat,
@@ -26,6 +28,9 @@ import {
 } from '../beredskap.js';
 
 let filter = null;
+
+/** «1 250» – norske tusenskiller. */
+const kr = (n) => Math.round(n).toLocaleString('nb-NO');
 
 export function renderBeredskap() {
   const st = status();
@@ -87,8 +92,11 @@ export function renderBeredskap() {
   ${grupper.map((g) => gruppe(g.kat, g.liste, members)).join('')}
   ${egneUtenKat.length ? gruppe({ emoji: '📦', navn: 'Annet' }, egneUtenKat, members) : ''}
 
+  ${kostnadKort()}
+
   <div class="row-btns" style="margin-top:14px">
     <button class="btn ghost small" data-ny-vare>＋ Egen vare</button>
+    <button class="btn ghost small" data-eksport>⬇️ Skriv ut / HTML</button>
     ${status().mangler ? '<button class="btn ghost small" data-til-handleliste>🛒 Legg manglende på handlelista</button>' : ''}
   </div>
 
@@ -113,6 +121,31 @@ export function renderBeredskap() {
   }`;
 }
 
+/** Hva beredskapen har kostet, hva som gjenstår, og summen. */
+function kostnadKort() {
+  const k = kostnader();
+  const forbehold = [
+    k.anslag ? `${k.anslag} ${k.anslag === 1 ? 'pris er anslag' : 'priser er anslag'}` : '',
+    k.manglerPris ? `${k.manglerPris} mangler pris` : '',
+  ].filter(Boolean);
+
+  return `<section class="card pad bs-kostnad">
+    <h2 class="card-title">💰 Kostnad</h2>
+    <table class="bs-sum">
+      <tr><th>Brukt</th><td>${kr(k.brukt)} kr</td></tr>
+      <tr class="gjenstar"><th>Gjenstår</th><td>${kr(k.gjenstaaende)} kr</td></tr>
+      <tr class="total"><th>Totalt</th><td>${kr(k.total)} kr</td></tr>
+    </table>
+    ${
+      forbehold.length
+        ? `<p class="hint">${forbehold.join(' · ')}. Tallene er omtrentlige til dere legger inn deres egne – trykk på en vare for å rette prisen.${
+            k.manglerPrisGjenstar ? ` «Gjenstår» er derfor i underkant.` : ''
+          }</p>`
+        : '<p class="hint">Alle prisene er deres egne.</p>'
+    }
+  </section>`;
+}
+
 function gruppe(kat, liste, members) {
   return `<h2 class="section-title bs-kat">${kat.emoji} ${esc(kat.navn)}</h2>
   <ul class="shop-list bs-liste">
@@ -124,6 +157,9 @@ function rad(l, members) {
   const n = l.std ? `std:${l.std}` : `id:${l.id}`;
   const notis = anbefaltTekst(l, members);
   const detaljer = [
+    l.kostnad != null
+      ? `<span class="bs-pris ${l.erAnslag ? 'anslag' : ''}">${l.erAnslag ? '~' : ''}${kr(l.kostnad)} kr</span>`
+      : '<span class="bs-pris mangler">pris?</span>',
     l.mengde ? `<span class="bs-mengde">${esc(l.mengde)}</span>` : '',
     l.hvor ? `<span class="bs-hvor">📍 ${esc(l.hvor)}</span>` : '',
     l.utlop ? `<span class="bs-utl ${erUtgatt(l) ? 'over' : ''}">${erUtgatt(l) ? '⚠️ gikk ut ' : 'til '}${esc(fmtShort(l.utlop))}</span>` : '',
@@ -171,6 +207,22 @@ export function bindBeredskap(root, rerender) {
   root.querySelector('[data-ny-vare]').onclick = () =>
     vareModal({ std: null, navn: '', emoji: '📦', kat: filter || 'mat', har: true, standard: false, id: null });
 
+  // Arket skal ha hele lista, ikke bare kategorien som er valgt på skjermen
+  root.querySelector('[data-eksport]').onclick = () => {
+    const alle = linjer();
+    const grupper = KATEGORIER.map((k) => ({ emoji: k.emoji, navn: k.navn, liste: alle.filter((l) => l.kat === k.id) }));
+    const annet = alle.filter((l) => !KATEGORIER.some((k) => k.id === l.kat));
+    if (annet.length) grupper.push({ emoji: '📦', navn: 'Annet', liste: annet });
+    exportBeredskap({
+      grupper,
+      notater: notater(),
+      status: status(),
+      vann: vannbehov(),
+      utloper: utloper(60),
+      kostnad: kostnader(),
+    });
+  };
+
   root.querySelector('[data-til-handleliste]')?.addEventListener('click', async () => {
     const n = manglendePaHandleliste('main');
     toast(n ? `🛒 ${n} ${n === 1 ? 'vare' : 'varer'} lagt på handlelista` : 'Alt som mangler står der allerede.', 'ok');
@@ -216,8 +268,9 @@ function vareModal(l) {
       <label class="toggle-line"><input type="checkbox" name="har" ${l.har ? 'checked' : ''}> Dette har vi</label>
       <div class="row2">
         <label class="field"><span>Mengde</span><input name="mengde" placeholder="f.eks. 12 flasker" value="${esc(l.mengde || '')}" maxlength="40"></label>
-        <label class="field"><span>Utløper</span><input type="date" name="utlop" value="${esc(l.utlop || '')}"></label>
+        <label class="field"><span>Pris (kr)</span><input inputmode="numeric" name="pris" placeholder="${l.estimat != null ? `anslag ${l.estimat}` : ''}" value="${l.pris != null ? esc(String(l.pris)) : ''}"></label>
       </div>
+      <label class="field"><span>Utløper</span><input type="date" name="utlop" value="${esc(l.utlop || '')}"></label>
       <label class="field"><span>Hvor ligger det?</span><input name="hvor" placeholder="f.eks. boden, nederste hylle" value="${esc(l.hvor || '')}" maxlength="60"></label>
       <div class="modal-actions">
         ${l.id ? `<button type="button" class="btn danger ghost" data-slett>${l.standard ? 'Nullstill' : 'Slett'}</button>` : ''}
@@ -248,6 +301,7 @@ function vareModal(l) {
           kat: l.standard ? l.kat : f.kat.value,
           mengde: f.mengde.value.trim(),
           hvor: f.hvor.value.trim(),
+          pris: f.pris.value.trim().replace(',', '.'),
           utlop: f.utlop.value,
           har: f.har.checked,
         });

@@ -149,6 +149,13 @@ export function placeEditor(d) {
         <option value="">Ikke vis strømpris</option>
         ${AREAS.map(([v, n]) => `<option value="${v}" ${d.priceArea === v ? 'selected' : ''}>${v} – ${n}</option>`).join('')}
       </select></label>
+    <div class="coords">
+      <label class="field"><span>Forbruk per måned (kWh)</span>
+        <input inputmode="numeric" placeholder="1300" value="${d.stromForbruk ?? ''}" data-path="stromForbruk" data-num="1"></label>
+      <label class="field"><span>Påslag (øre/kWh)</span>
+        <input inputmode="decimal" placeholder="0" value="${d.stromPaslag ?? ''}" data-path="stromPaslag" data-num="1"></label>
+    </div>
+    <p class="hint">Brukes til å regne ut hva Norgespris ville spart dere. Forbruket står på strømregninga – en enebolig ligger gjerne på 1 500–2 500 kWh om vinteren og 500–900 om sommeren. Påslaget er det leverandøren tar i tillegg til spotprisen; det forsvinner med Norgespris, så det teller med. La det stå tomt hvis du er usikker.</p>
   </div>`;
 }
 

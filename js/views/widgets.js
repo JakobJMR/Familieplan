@@ -2,6 +2,7 @@
 
 import { state, notify } from '../store.js';
 import { esc, today, addDays, pad } from '../util.js';
+import { norgesprisKort } from './norgespris.js';
 
 const SYMBOLS = {
   clearsky: '☀️', fair: '🌤️', partlycloudy: '⛅', cloudy: '☁️', fog: '🌫️',
@@ -181,5 +182,20 @@ export function powerCard() {
     <p class="p-facts">Billigst resten av dagen: <b>kl. ${span(cheapest.h)}</b> (${ore(cheapest.ore)}) · Dyrest: kl. ${span(priciest.h)}</p>
     ${tomorrow}
     <p class="hint">Spotpris${p.today.vatIncluded ? ' inkl. mva' : ' (uten mva i Nord-Norge)'}, uten nettleie og strømstøtte.</p>
-  </article>`;
+  </article>
+  ${norgesprisKort(h, spotUtenMva(p))}`;
+}
+
+/**
+ * Norgespris og strømstøtten er begge fastsatt uten mva, så sammenligningen
+ * må gjøres der. Prisene herfra er alt ganget opp (unntatt i Nord-Norge),
+ * og må deles ut igjen – ellers regnes mva to ganger.
+ *
+ * Både i dag og i morgen tas med når morgendagen er publisert, så snittet
+ * hviler på flere timer.
+ */
+function spotUtenMva(p) {
+  const vat = p.today?.vatIncluded ? 1.25 : 1;
+  const alle = [...(p.today?.prices || []), ...(p.tomorrow?.prices || [])];
+  return alle.map((x) => x.ore / vat).filter((x) => Number.isFinite(x));
 }
