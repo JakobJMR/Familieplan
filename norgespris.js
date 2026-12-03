@@ -32,11 +32,15 @@ export function prisListeFra(power, priceArea = null) {
 }
 
 /**
- * @param hh      husstandsdokumentet (priceArea, stromForbruk, stromPaslag)
- * @param power   det strømkortet har hentet
+ * @param hh     husstandsdokumentet (priceArea, stromForbruk, stromPaslag)
+ * @param kilde  helst en ferdig liste med spotpriser i øre/kWh **uten mva**.
+ *               Strømwidgeten ganger opp med mva når den henter, så den må
+ *               dele det ut igjen før den sender dem hit – ellers regnes mva
+ *               to ganger. Sendes noe annet, forsøker prisListeFra å finne
+ *               tallene selv.
  */
-export function norgesprisKort(hh = {}, power = null) {
-  const priser = prisListeFra(power, hh.priceArea);
+export function norgesprisKort(hh = {}, kilde = null) {
+  const priser = Array.isArray(kilde) ? kilde.filter((p) => Number.isFinite(p)) : prisListeFra(kilde, hh.priceArea);
   const mva = harMva(hh.priceArea);
   const paslag = Number(hh.stromPaslag) || 0;
   const forbruk = Number(hh.stromForbruk) || 0;

@@ -1,214 +1,136 @@
 # Familieplan – endringer å laste opp
 
-Alt som ikke er lastet opp ennå, samlet. Legg filene i `jakobjmr/Familieplan`
-med samme mappestruktur som her (`js/`, `js/views/`, `css/`) og trykk
-**Commit changes**.
+Legg filene i `jakobjmr/Familieplan` med samme mappestruktur som her
+(`js/`, `js/views/`, `css/`) og trykk **Commit changes**.
 
-Før du bekrefter viser GitHub hvilke filer som faktisk endrer seg. Står det
-noe i den lista du ikke kjenner igjen, si fra før du trykker.
-
-
-## Nytt: kostnad i beredskapen
-
-Hver vare har fått en pris, og nederst på lista står **Brukt / Gjenstår /
-Totalt**.
-
-Standardlista har grove **anslag** i norske kroner, så du ser med én gang hva
-det koster å bli ferdig – rundt 10 500 kr fra null. Anslagene vises med
-tilde (`~150 kr`) og i lysere skrift; prisen du selv legger inn vises uten, og
-gjelder foran anslaget. Fire varer har ingen anslag i det hele tatt, fordi de
-avhenger helt av husstanden: spesialdiett, dyrefôr, faste medisiner og bleier.
-De står som «pris?» til du fyller dem ut.
-
-Kortet nederst sier hvor mange av tallene som fortsatt er gjetning, og at
-«Gjenstår» er i underkant når noe mangler pris. En sum som så sikrere ut enn
-den er, ville vært verre enn ingen sum.
-
-Egne varer får prisfelt på lik linje. Null kroner teller som en reell pris –
-det er ikke det samme som å la feltet stå tomt.
-
-**To nye kategorier:** 🎣 Jakt og fiske (med fiskeutstyr og kniv som
-startpunkt) og 📦 Annet, som står tom til du bruker den.
-
-Eksportarket viser det samme: pris på hver linje og kostnadssammendraget
-nederst.
+Denne pakken inneholder **alt som ikke er lastet opp ennå** – repoet ditt sto
+på v8, denne står på v11.
 
 ---
 
-## Nytt: Norgespris i strømvisningen
+## 1. Rydd først: det ligger 40 døde filer i rota
 
-**Denne er ikke ferdig koblet inn – se nederst.**
+Repoet har en kopi av hver eneste js-fil liggende **rett i rota**, ved siden av
+`js/`-mappa: `app.js`, `shopping.js`, `store.js`, `app.css` og resten. De er
+rester fra den aller første opplastingen, før mappestrukturen kom på plass.
 
-Et kort som viser Norgespris ved siden av spotprisen, og hva ordningen ville
-spart husstanden i måneden.
+**De brukes ikke.** `index.html` laster `./js/app.js` og `./css/app.css`, og
+`sw.js` cacher bare `./js/…`. Filene i rota er gamle: `app.css` der er 722
+linjer mot 932 i `css/`.
 
-### Tallene
-
-Norgespris er **40 øre/kWh uten mva, 50 med**, og dekker forbruk opp til
-5 000 kWh i måneden. Alternativet – spotpris med strømstøtte – betyr at staten
-dekker **90 % av det som overstiger 77 øre/kWh uten mva**, regnet **time for
-time**.
-
-Satsen ligger i en datert tabell i `js/norgespris.js`. Regjeringen har
-foreslått 45 øre fra 1. januar 2027, men **det er et forslag, ikke et vedtak**
-– budsjettet avgjøres denne måneden, og flere av budsjettpartnerne vil beholde
-40. Derfor står 2027-satsen ikke i koden ennå. Når den er vedtatt, legger du
-til én linje i `SATSER`, så finner resten av koden den selv.
-
-### Hva kortet gjør
-
-Viser tre linjer – Norgespris, spot med strømstøtte, og spotpris uten støtte –
-med hake ved den som er billigst akkurat nå. Under står besparelsen i kroner.
-
-**Det sier også fra når Norgespris taper.** Om sommeren, når spotprisen ligger
-under 50 øre, koster ordningen deg penger, og da står det hva prisen må over
-før det snur. Et tall som bare kunne vise gevinst ville vært et dårlig tall.
-
-Støtten regnes time for time, slik den faktisk gjør. Bruker man månedssnittet
-i stedet, blir Norgespris omtrent 4 % bedre enn den er – en jevn pris gir
-mindre støtte enn en pris som svinger rundt det samme snittet.
-
-**Nord-Norge:** er prisområdet NO4, regnes det uten mva på strøm, og kortet
-sier fra om det.
-
-### Nye felter i innstillingene
-
-**Innstillinger → Vær og strøm** har fått *Forbruk per måned (kWh)* og
-*Påslag (øre/kWh)*. Uten forbruk viser kortet satsene, men ikke kronene.
-Påslaget forsvinner med Norgespris, så det er en reell del av besparelsen –
-det står til 0 som standard, så tallet aldri blir for pent.
-
-### Det som gjenstår
-
-`js/views/economy.js` er strømvisningen, og den fila har jeg ikke. Kortet er
-bygget og testet, men ikke satt inn. To linjer skal til:
-
-```js
-import { norgesprisKort } from './norgespris.js';   // øverst
-${norgesprisKort(state.household, state.power)}     // der strømkortet vises
-```
-
-Send meg `js/views/economy.js`, så setter jeg det inn på riktig sted selv.
+De er ikke farlige, men de er en felle. Åpner du `shopping.js` i rota og retter
+noe der, skjer det ingenting – akkurat slik `send.js` havnet i feil repo i
+november. **Slett dem**: marker hver fil i GitHub → papirkurv-ikonet → Commit.
+Alt som skal bort er js-filene i rota pluss `app.css` og `EKSPORT.md`. Rør ikke
+`index.html`, `sw.js`, `manifest.webmanifest`, `firestore.rules`, ikonene eller
+mappene `js/`, `css/` og `icons/`.
 
 ---
 
-## Nytt: beredskapsmodul
+## 2. «Mat» er nå bare mat
 
-Ligger som en fane øverst i handlelistemodulen: **🛒 Handlelister · 🧯 Beredskap**.
-Den havnet der fordi det er samme håndbevegelse – hake av en liste – og fordi
-det som mangler skal kunne skyves rett over på handlelista.
+Beredskapsfanen er ute av handlelistemodulen. Mat-fanen har de fire
+matsegmentene og ingenting annet: Handleliste, Ukemeny, Hjemme, Oppskrifter.
 
-### Sjekklista
+## 3. Ny modul: 📋 Lister, under «Mer»
 
-Standardlista følger DSBs råd: en husstand bør klare seg selv i **én uke**, og
-regne **minst tre liter vann per person i døgnet**. Vannlinja regner det ut
-for seg selv ut fra hvor mange dere er – for fire personer blir det 84 liter.
+Beredskap ligger her nå, sammen med alle lister som ikke handler om mat.
+Modulen er enklere enn handlelistene med vilje – navn, punkter, avhaking og
+eksport. Ingen varehistorikk, ingen «Hjemme»-lager, ingen norsk/svensk-forslag.
+Pakkeliste til hytta, verktøy, vårrydding.
 
-29 varer fordelt på sju kategorier: vann, mat, varme og lys, legemidler og
-førstehjelp, hygiene, informasjon og betaling. Jodtabletter har med merknaden
-om hvem de gjelder for, og at de bare tas når myndighetene sier fra.
+Nye lister her er **gjenbrukbare** som standard: punktene blir stående når du
+nullstiller, så lista er klar til neste tur.
 
-**Ingenting skrives til databasen før du tar på det.** Lista vises som
-forslag; først når du haker av eller fyller ut noe, lagres den raden.
+### Du merker listene selv
 
-### Hva dere har
+Listeskjemaet i Mat har fått **«Hvor hører lista hjemme?»**. Velger du
+«📋 Lister», flytter lista seg, og du får beskjed om hvor den ble av. I
+Lister-modulen går det andre veien.
 
-Hver vare kan få **mengde**, **hvor det ligger** og **utløpsdato**. Det siste
-er poenget med å ha lista i appen i det hele tatt: et eget kort øverst varsler
-om det som går ut innen to måneder, og det som alt er gått ut står først og i
-rødt. Egne varer legges til med ＋ Egen vare.
+**Ingenting flytter seg av seg selv.** Lister uten merking regnes som
+matlister, så alt står der det står til du bestemmer noe annet.
 
-Avhaket betyr «dette har vi». Det er derfor radene *ikke* strykes ut slik de
-gjør på handlelista – her er avhaket noe bekreftet, ikke noe avlyst.
+Hovedhandlelista kan ikke flyttes. Det oppdaget jeg under testing: flytter du
+den, står Mat igjen uten en eneste liste og viser likevel innholdet i den
+flyttede – forvirrende, og ingen åpenbar vei tilbake. Valget er fjernet for
+den ene lista.
 
-### Notater
+## 4. Eksport til HTML, fra begge modulene
 
-Møteplass, stoppekran, telefonnumre, hva dere gjør hvis dere må dra hjemmefra.
-Er det tomt, foreslår appen de fire de fleste trenger.
+Hver liste i Lister har **⬇️ Eksporter som HTML**, samme frittstående fil som
+handlelistene: virker uten nett, uten appen og uten innlogging. Beredskapen har
+sin egen, med kostnadssammendrag og utskriftsstil.
 
-En ærlig advarsel står også i skjermen: notatene finnes bare i appen, og en
-app på en telefon uten strøm er til liten hjelp. Skriv det viktigste på papir
-også.
+Gjøremål har også fått knappen, oppe i hjørnet ved siden av overskriften.
 
-### Legg manglende på handlelista
+## 5. Kostnad i beredskapen
 
-Én knapp flytter alt som mangler over på den vanlige handlelista, uten å lage
-dubletter av det som alt står der.
+Hver vare har pris, og nederst står **Brukt / Gjenstår / Totalt**. Standardlista
+har grove anslag, så du ser med én gang at det koster rundt 10 500 kr å bli
+ferdig fra null. Anslag vises med tilde (`~250 kr`) og lysere skrift; din egen
+pris vises uten, og gjelder foran.
 
-### Skriv ut / HTML
+Fire varer har ingen anslag – spesialdiett, dyrefôr, faste medisiner, bleier –
+fordi de avhenger helt av husstanden. De står som «pris?», og kortet sier fra
+at «Gjenstår» da er i underkant.
 
-Samme eksport som gjøremål og kalender, men denne er den som faktisk hører
-hjemme på papir – en beredskapsliste på en telefon uten strøm hjelper lite.
-Arket har status, vannbehovet, utløpsvarselet, hele lista med mengde og
-plassering, og notatene. Rundt tre A4-sider.
+**To nye kategorier:** 🎣 Jakt og fiske og 📦 Annet.
 
-Avkryssingen er en lagertelling: ta med arket rundt i huset og kryss av det du
-finner. Den huskes i nettleseren som åpnet fila. Ved utskrift faller telleren,
-nullstillingsknappen og papirtipset bort av seg selv.
+## 6. Norgespris på dashbordet
 
-Hele lista blir med, også når du har filtrert på en kategori på skjermen.
+Kortet ligger rett under strømwidgeten, der strømprisen faktisk vises – ikke i
+Økonomi, som jeg antok før jeg hadde sett koden.
 
-### Hvor det lagres
+Norgespris er 40 øre/kWh uten mva, 50 med, opp til 5 000 kWh i måneden.
+Alternativet er spot med strømstøtte, der staten dekker 90 % av det som
+overstiger 77 øre/kWh uten mva, regnet time for time. Kortet viser begge og
+hva du ville spart.
 
-Varene ligger i samlingen `shopping` med `listId: 'beredskap'`, og notatene på
-husstandsdokumentet. Det er med vilje: **du slipper å endre
-`firestore.rules`**, og beredskapen dukker ikke opp blant handlelistefanene,
-fordi `allLists()` bare leser `state.lists`. Ingen ny samling, ingen ny regel,
-ingen endring i `store.js`.
+**Fyll ut Innstillinger → Vær og strøm → Forbruk per måned.** Uten det vises
+satsene, men ikke kronene. Påslag-feltet er valgfritt og står til 0.
 
----
+Kortet sier også fra når Norgespris **taper** – om sommeren, med spot under
+50 øre, koster ordningen penger, og da står det hva prisen må over før det
+snur.
 
-## Fra tidligere, hvis det ikke er lastet opp
-
-**Eksport til HTML** av gjøremål og kalender. Gjøremål under Innstillinger →
-📤 Eksport; kalender også fra nedlastingsikonet i kalenderhodet, med fra- og
-til-dato.
-
-**QR-lesing** i produkter leser i flere forsøk og har fått kameraskanner.
-**AI-en gir seg ikke** på 503 fra Gemini. **Gjenbrukbare handlelister** kan
-nullstilles i stedet for å tømmes. **Ingen dobbelttrykk-zoom** på PIN-skjermen.
-**Kalenderimport fra Google** med innstillinger i appen og G-merke på
-hendelsene.
+2027-satsen står ikke i koden. Regjeringen har foreslått 45 øre fra nyttår, men
+det er et forslag, ikke et vedtak. Satsene ligger i en datert tabell i
+`js/norgespris.js` – når det er avklart er det én linje å legge til.
 
 ---
 
 ## Filer
 
 ```
-sw.js                      versjon v10 – uten denne får ingen den nye koden
+sw.js                      v11 – uten denne får ingen den nye koden
 css/app.css
-js/beredskap.js            NY – DSB-lista og logikken
-js/norgespris.js           NY – satser og regnestykket
-js/views/norgespris.js     NY – kortet (må kobles inn, se over)
-js/views/editors.js        felter for forbruk og påslag
-js/views/beredskap.js      NY – skjermen
-js/views/shopping.js       fanen som bytter mellom handel og beredskap
+js/app.js                  Lister registrert i navigasjonen
+js/shoplists.js            type-felt på lister
+js/beredskap.js            kostnad, jakt/fiske, annet
+js/norgespris.js           NY
 js/export.js
-js/ai.js
-js/logic.js
-js/media.js
-js/shoplists.js
-js/views/assistant.js
-js/views/calendar.js
-js/views/house.js
-js/views/products.js
-js/views/settings.js
+js/views/lister.js         NY – den nye modulen
+js/views/beredskap.js
+js/views/norgespris.js     NY
+js/views/more.js           Lister-flis i Mer-menyen
+js/views/shopping.js       bare mat, pluss type-velgeren
+js/views/tasks.js          eksportknapp
+js/views/widgets.js        Norgespris under strømwidgeten
+js/views/editors.js        forbruk og påslag
 ```
 
 ## Kontrollert før sending
 
-- lista skriver ingenting til databasen før noe hakes av
-- vannutregningen: 4 personer → 84 liter
-- utløpsvarsel sorterer utgåtte først
-- «legg manglende på handlelista» lager ikke dubletter ved gjentatt trykk
-- beredskapen lekker ikke inn i handlelistefanene, `openCount` eller forslagene
-- notater kan legges til, endres og slettes uten at resten av husstanden rører seg
-- skjermen rendret i ekte nettleser med appens CSS: ingenting stikker utenfor
-  kanten på 390 piksler
-- beredskapsarket åpnet i nettleser og skrevet ut til PDF: avhaking huskes,
-  avhakede rader er ikke overstreket, og knappene faller bort ved utskrift
-- ingen forespørsler ut av de eksporterte filene – de virker uten nett
-- Norgespris: 24 sjekker på regnestykket, blant annet taket på 5 000 kWh,
-  vippepunktet, mva-fritaket i NO4, og at en billig måned gir negativt tall
-- prisuttrekket tåler elleve ulike former på dataene, også hull og søppel
-- kortet rendret i ekte nettleser i fire tilstander
+Appen ble kjørt i ekte nettleser i demomodus, med onboarding og klikking:
+
+- alle tolv modulene åpner, ingen JavaScript-feil noe sted
+- Mat viser bare de fire matsegmentene, beredskap er borte derfra
+- Lister viser beredskap, kostnadskortet og begge de nye kategoriene
+- ny liste opprettet, punkter lagt inn, haket av, nullstilt
+- eksport lastet ned og kontrollert: punktene er med, ingenting hentes utenfra
+- en matliste flyttet til Lister og dukket opp der; hovedlista lar seg ikke flytte
+- Norgespris-kortet rendret mot det ekte prisløpet med mockede priser:
+  50 øre mot 105 øre, 766 kr spart – altså ingen dobbelt mva
+- alle importer i hele appen peker på filer som finnes
+- alle nye filer er med i `sw.js`
