@@ -1007,3 +1007,34 @@ input[type='radio'] {
 }
 .np-aar span { font-size: .88rem; color: var(--ink-2); }
 .np-aar b { font-size: 1.1rem; color: var(--ok); font-variant-numeric: tabular-nums; }
+
+/* Antall x enhetspris i beredskapen */
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 10px; }
+@media (max-width: 420px) { .row3 { grid-template-columns: 1fr 1fr; } .row3 .field:last-child { grid-column: 1 / -1; } }
+.bs-regnestykke {
+  margin: -4px 0 12px; font-size: .88rem; color: var(--ink-2);
+  font-variant-numeric: tabular-nums; min-height: 1.2em;
+}
+.bs-regnestykke b { color: var(--ink); }
+.bs-sum-rad { font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bs-sum-rad.anslag { font-weight: 600; color: var(--ink-3); }
+
+/* ── Rettelser ─────────────────────────────────────────────────────────── */
+
+/* iOS gir dato- og tidsfelt sin egen brede standardstørrelse, som flyter over
+   nabokolonnen i et to-kolonners skjema. Uten appearance:none hjelper verken
+   width:100% eller min-width:0. */
+input[type=date], input[type=time] {
+  -webkit-appearance: none; appearance: none;
+  max-width: 100%; text-align: left;
+}
+
+/* Fanene i Mat hadde flex:1 med nowrap og ingen overflow, så når de fire ikke
+   fikk plass dyttet de hele siden sidelengs. Nå ruller de inne i pillen. */
+.segments { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.segments::-webkit-scrollbar { display: none; }
+.seg { flex: 1 0 auto; padding: 0 14px; }
+
+/* Sikkerhetsnett: ingenting inne i en visning skal kunne dra siden sidelengs.
+   clip i stedet for hidden, så sticky-elementer fortsatt virker. */
+.content { overflow-x: clip; }
