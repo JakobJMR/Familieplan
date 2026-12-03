@@ -930,3 +930,56 @@ input[type='radio'] {
 .bs-item.done { border-color: var(--brand-soft); }
 .bs-item.utgatt, .bs-item.done.utgatt { border-color: var(--alert); }
 .bs-item.utgatt .bs-utl.over { color: var(--alert); }
+
+/* ── Norgespris ───────────────────────────────────────────────────────── */
+
+.np-tabell { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.np-tabell tr { border-bottom: 1px solid var(--line); }
+.np-tabell tr:last-child { border-bottom: 0; }
+.np-tabell th {
+  text-align: left; font-weight: 500; font-size: .94rem; padding: 9px 0; color: var(--ink);
+}
+.np-tabell td {
+  text-align: right; font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 9px 0; white-space: nowrap;
+}
+.np-tabell tr.best th, .np-tabell tr.best td { color: var(--ok); }
+.np-tabell tr.best th::after { content: ' ✓'; }
+.np-tabell tr.dempet th, .np-tabell tr.dempet td { color: var(--ink-3); font-weight: 500; font-size: .88rem; }
+.np-enhet { font-size: .8rem; color: var(--ink-3); margin-top: 8px; }
+.np-sats { font-size: 1.5rem; font-weight: 700; margin-top: 6px; }
+.np-sats small { font-size: .8rem; font-weight: 500; color: var(--ink-3); }
+
+.np-spar {
+  margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-s);
+  background: var(--ok-soft); display: flex; flex-direction: column; gap: 3px;
+}
+.np-spar b { color: var(--ok); font-size: 1.05rem; }
+.np-spar span { font-size: .85rem; color: var(--ink-2); }
+.np-spar.taper { background: var(--warn-soft); }
+.np-spar.taper b { color: var(--warn); }
+
+.np-mer { margin-top: 12px; }
+.np-mer summary {
+  font-size: .85rem; color: var(--ink-3); cursor: pointer;
+  list-style: none; padding: 4px 0; touch-action: manipulation;
+}
+.np-mer summary::-webkit-details-marker { display: none; }
+.np-mer summary::after { content: ' ›'; display: inline-block; transition: transform .2s; }
+.np-mer[open] summary::after { transform: rotate(90deg); }
+.np-mer p { font-size: .85rem; color: var(--ink-2); margin-top: 8px; line-height: 1.45; }
+
+/* Kostnad i beredskapen */
+.bs-pris { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); }
+.bs-pris.anslag { font-weight: 500; color: var(--ink-3); }
+.bs-pris.mangler { color: var(--warn); font-weight: 500; }
+.bs-item.done .bs-pris { color: var(--ink-3); font-weight: 500; }
+
+.bs-kostnad { margin-top: 18px; }
+.bs-sum { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.bs-sum tr { border-bottom: 1px solid var(--line); }
+.bs-sum th { text-align: left; font-weight: 500; font-size: .95rem; padding: 9px 0; }
+.bs-sum td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; padding: 9px 0; white-space: nowrap; }
+.bs-sum tr.gjenstar th, .bs-sum tr.gjenstar td { color: var(--warn); }
+.bs-sum tr.total { border-bottom: 0; }
+.bs-sum tr.total th, .bs-sum tr.total td { font-size: 1.08rem; font-weight: 700; padding-top: 12px; }
