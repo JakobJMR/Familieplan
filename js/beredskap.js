@@ -26,6 +26,8 @@ export const KATEGORIER = [
   { id: 'hygiene', navn: 'Hygiene', emoji: '🧼' },
   { id: 'info', navn: 'Informasjon', emoji: '📻' },
   { id: 'betaling', navn: 'Betaling', emoji: '💳' },
+  { id: 'jakt', navn: 'Jakt og fiske', emoji: '🎣' },
+  { id: 'annet', navn: 'Annet', emoji: '📦' },
 ];
 
 export const katById = (id) => KATEGORIER.find((k) => k.id === id) || KATEGORIER[KATEGORIER.length - 1];
@@ -38,41 +40,44 @@ export const katById = (id) => KATEGORIER.find((k) => k.id === id) || KATEGORIER
  * som forslag, og først når du haker av eller fyller ut noe, lagres raden.
  */
 export const STANDARD = [
-  { std: 'vann-drikke', navn: 'Drikkevann på kanner eller flasker', emoji: '💧', kat: 'vann', regnes: 'vann' },
-  { std: 'vann-ekstra', navn: 'Ekstra vann til matlaging og vask', emoji: '🚿', kat: 'vann' },
+  { std: 'vann-drikke', navn: 'Drikkevann på kanner eller flasker', emoji: '💧', kat: 'vann', regnes: 'vann', estimat: 250 },
+  { std: 'vann-ekstra', navn: 'Ekstra vann til matlaging og vask', emoji: '🚿', kat: 'vann', estimat: 150 },
 
-  { std: 'mat-hermetikk', navn: 'Hermetikk – middager, fisk, bønner', emoji: '🥫', kat: 'mat' },
-  { std: 'mat-knekkebrod', navn: 'Knekkebrød og kjeks', emoji: '🍘', kat: 'mat' },
-  { std: 'mat-torrvarer', navn: 'Havregryn, ris, pasta', emoji: '🌾', kat: 'mat' },
-  { std: 'mat-palegg', navn: 'Pålegg med lang holdbarhet', emoji: '🥜', kat: 'mat' },
-  { std: 'mat-energi', navn: 'Tørket frukt, nøtter, sjokolade', emoji: '🍫', kat: 'mat' },
-  { std: 'mat-diett', navn: 'Mat til spesialdiett i husstanden', emoji: '🥗', kat: 'mat' },
-  { std: 'mat-dyr', navn: 'Mat og vann til dyra', emoji: '🐾', kat: 'mat' },
+  { std: 'mat-hermetikk', navn: 'Hermetikk – middager, fisk, bønner', emoji: '🥫', kat: 'mat', estimat: 700 },
+  { std: 'mat-knekkebrod', navn: 'Knekkebrød og kjeks', emoji: '🍘', kat: 'mat', estimat: 150 },
+  { std: 'mat-torrvarer', navn: 'Havregryn, ris, pasta', emoji: '🌾', kat: 'mat', estimat: 250 },
+  { std: 'mat-palegg', navn: 'Pålegg med lang holdbarhet', emoji: '🥜', kat: 'mat', estimat: 250 },
+  { std: 'mat-energi', navn: 'Tørket frukt, nøtter, sjokolade', emoji: '🍫', kat: 'mat', estimat: 250 },
+  { std: 'mat-diett', navn: 'Mat til spesialdiett i husstanden', emoji: '🥗', kat: 'mat', estimat: null },
+  { std: 'mat-dyr', navn: 'Mat og vann til dyra', emoji: '🐾', kat: 'mat', estimat: null },
 
-  { std: 'varme-brensel', navn: 'Ved, gass eller parafin til oppvarming', emoji: '🪵', kat: 'varme', merk: 'Gass- og parafinovner må være godkjent for innendørs bruk.' },
-  { std: 'varme-klar', navn: 'Varme klær, pledd og soveposer', emoji: '🧥', kat: 'varme' },
-  { std: 'varme-lys', navn: 'Stearinlys og fyrstikker', emoji: '🕯️', kat: 'varme' },
-  { std: 'varme-lykt', navn: 'Lommelykt eller hodelykt', emoji: '🔦', kat: 'varme' },
-  { std: 'varme-batteri', navn: 'Ekstra batterier', emoji: '🔋', kat: 'varme' },
-  { std: 'varme-kokeapparat', navn: 'Stormkjøkken eller gassbrenner', emoji: '🔥', kat: 'varme', merk: 'Bruk det utendørs eller godt ventilert.' },
+  { std: 'varme-brensel', navn: 'Ved, gass eller parafin til oppvarming', emoji: '🪵', kat: 'varme', estimat: 1500, merk: 'Gass- og parafinovner må være godkjent for innendørs bruk.' },
+  { std: 'varme-klar', navn: 'Varme klær, pledd og soveposer', emoji: '🧥', kat: 'varme', estimat: 400 },
+  { std: 'varme-lys', navn: 'Stearinlys og fyrstikker', emoji: '🕯️', kat: 'varme', estimat: 150 },
+  { std: 'varme-lykt', navn: 'Lommelykt eller hodelykt', emoji: '🔦', kat: 'varme', estimat: 350 },
+  { std: 'varme-batteri', navn: 'Ekstra batterier', emoji: '🔋', kat: 'varme', estimat: 250 },
+  { std: 'varme-kokeapparat', navn: 'Stormkjøkken eller gassbrenner', emoji: '🔥', kat: 'varme', estimat: 700, merk: 'Bruk det utendørs eller godt ventilert.' },
 
-  { std: 'helse-forstehjelp', navn: 'Førstehjelpsutstyr', emoji: '🩹', kat: 'helse' },
-  { std: 'helse-faste', navn: 'Faste medisiner for minst en uke', emoji: '💊', kat: 'helse' },
-  { std: 'helse-reseptfritt', navn: 'Febernedsettende og smertestillende', emoji: '🌡️', kat: 'helse' },
-  { std: 'helse-jod', navn: 'Jodtabletter', emoji: '🧪', kat: 'helse', merk: 'Anbefalt for barn og unge under 18, gravide, ammende og voksne under 40. Tas kun når myndighetene sier fra.' },
+  { std: 'helse-forstehjelp', navn: 'Førstehjelpsutstyr', emoji: '🩹', kat: 'helse', estimat: 450 },
+  { std: 'helse-faste', navn: 'Faste medisiner for minst en uke', emoji: '💊', kat: 'helse', estimat: null },
+  { std: 'helse-reseptfritt', navn: 'Febernedsettende og smertestillende', emoji: '🌡️', kat: 'helse', estimat: 200 },
+  { std: 'helse-jod', navn: 'Jodtabletter', emoji: '🧪', kat: 'helse', estimat: 100, merk: 'Anbefalt for barn og unge under 18, gravide, ammende og voksne under 40. Tas kun når myndighetene sier fra.' },
 
-  { std: 'hyg-vatservietter', navn: 'Våtservietter', emoji: '🧻', kat: 'hygiene' },
-  { std: 'hyg-handsprit', navn: 'Håndsprit', emoji: '🧴', kat: 'hygiene' },
-  { std: 'hyg-toalettpapir', navn: 'Toalettpapir', emoji: '🧻', kat: 'hygiene' },
-  { std: 'hyg-bleier', navn: 'Bleier, bind og tamponger', emoji: '🧷', kat: 'hygiene' },
-  { std: 'hyg-sekker', navn: 'Søppelsekker', emoji: '🗑️', kat: 'hygiene', merk: 'Tenk gjennom hva dere gjør hvis toalettet ikke kan brukes.' },
+  { std: 'hyg-vatservietter', navn: 'Våtservietter', emoji: '🧻', kat: 'hygiene', estimat: 100 },
+  { std: 'hyg-handsprit', navn: 'Håndsprit', emoji: '🧴', kat: 'hygiene', estimat: 80 },
+  { std: 'hyg-toalettpapir', navn: 'Toalettpapir', emoji: '🧻', kat: 'hygiene', estimat: 200 },
+  { std: 'hyg-bleier', navn: 'Bleier, bind og tamponger', emoji: '🧷', kat: 'hygiene', estimat: null },
+  { std: 'hyg-sekker', navn: 'Søppelsekker', emoji: '🗑️', kat: 'hygiene', estimat: 100, merk: 'Tenk gjennom hva dere gjør hvis toalettet ikke kan brukes.' },
 
-  { std: 'info-radio', navn: 'DAB-radio på batteri, sveiv eller sol', emoji: '📻', kat: 'info' },
-  { std: 'info-powerbank', navn: 'Ladet powerbank', emoji: '🔌', kat: 'info' },
-  { std: 'info-numre', navn: 'Viktige telefonnumre på papir', emoji: '📄', kat: 'info', merk: 'Nød, legevakt, veterinær, familie og naboer.' },
+  { std: 'info-radio', navn: 'DAB-radio på batteri, sveiv eller sol', emoji: '📻', kat: 'info', estimat: 600 },
+  { std: 'info-powerbank', navn: 'Ladet powerbank', emoji: '🔌', kat: 'info', estimat: 400 },
+  { std: 'info-numre', navn: 'Viktige telefonnumre på papir', emoji: '📄', kat: 'info', estimat: 0, merk: 'Nød, legevakt, veterinær, familie og naboer.' },
 
-  { std: 'bet-kontanter', navn: 'Kontanter i små sedler', emoji: '💵', kat: 'betaling' },
-  { std: 'bet-kort', navn: 'Flere betalingskort', emoji: '💳', kat: 'betaling' },
+  { std: 'bet-kontanter', navn: 'Kontanter i små sedler', emoji: '💵', kat: 'betaling', estimat: 2000, merk: 'Dette er penger dere fortsatt eier – men de er bundet opp, så de teller med i summen.' },
+  { std: 'bet-kort', navn: 'Flere betalingskort', emoji: '💳', kat: 'betaling', estimat: 0 },
+
+  { std: 'jakt-fiskeutstyr', navn: 'Fiskeutstyr – stang, snøre, kroker', emoji: '🎣', kat: 'jakt', estimat: 600 },
+  { std: 'jakt-kniv', navn: 'Kniv og slipestein', emoji: '🔪', kat: 'jakt', estimat: 400 },
 ];
 
 /** Notatforslag en husstand som regel trenger, men sjelden har skrevet ned. */
@@ -94,25 +99,65 @@ const lagretFor = (std) => lagrede().find((x) => x.std === std);
  * Standardlista og egne varer slått sammen til det skjermen viser.
  * En standardvare uten lagret rad er med som forslag, uten at noe er skrevet.
  */
+/**
+ * Prisen du har lagt inn gjelder foran anslaget. Har vi ingen av delene,
+ * sier linja fra om det, i stedet for å telle som null kroner og gjøre
+ * summen nederst for pen.
+ */
+function medKostnad(l) {
+  const rå = l.pris;
+  const pris = rå === '' || rå == null || !Number.isFinite(Number(rå)) ? null : Number(rå);
+  const estimat = l.estimat ?? null;
+  return {
+    ...l,
+    pris,
+    estimat,
+    kostnad: pris ?? estimat,
+    erAnslag: pris == null && estimat != null,
+    manglerPris: pris == null && estimat == null,
+  };
+}
+
 export function linjer(kat = null) {
   const standard = STANDARD.map((s) => {
     const d = lagretFor(s.std);
-    return { ...s, ...(d || {}), navn: d?.name || s.navn, id: d?.id || null, har: !!d?.done, standard: true };
+    return medKostnad({ ...s, ...(d || {}), navn: d?.name || s.navn, id: d?.id || null, har: !!d?.done, standard: true });
   });
   const egne = lagrede()
     .filter((x) => !x.std)
-    .map((x) => ({
-      std: null,
-      navn: x.name,
-      emoji: x.emoji || '📦',
-      kat: x.kat || 'annet',
-      ...x,
-      id: x.id,
-      har: !!x.done,
-      standard: false,
-    }));
+    .map((x) =>
+      medKostnad({
+        ...x,
+        std: null,
+        navn: x.name,
+        emoji: x.emoji || '📦',
+        kat: x.kat || 'annet',
+        id: x.id,
+        har: !!x.done,
+        standard: false,
+        estimat: null,
+      }),
+    );
   const alle = [...standard, ...egne];
   return kat ? alle.filter((l) => l.kat === kat) : alle;
+}
+
+/**
+ * Hva beredskapen koster: det som alt er kjøpt, det som gjenstår, og summen.
+ * `anslag` og `manglerPris` sier hvor mye av tallet som er gjetning, slik at
+ * summen ikke framstår sikrere enn den er.
+ */
+export function kostnader() {
+  const alle = linjer();
+  const sum = (f) => alle.filter(f).reduce((s, l) => s + (l.kostnad || 0), 0);
+  return {
+    brukt: sum((l) => l.har),
+    gjenstaaende: sum((l) => !l.har),
+    total: sum(() => true),
+    anslag: alle.filter((l) => l.erAnslag).length,
+    manglerPris: alle.filter((l) => l.manglerPris).length,
+    manglerPrisGjenstar: alle.filter((l) => l.manglerPris && !l.har).length,
+  };
 }
 
 /** Hvor mye vann husstanden bør ha: 3 liter per person per døgn i 7 dager. */
@@ -158,6 +203,9 @@ export function lagreVare(linje, felter) {
     mengde: felter.mengde || '',
     hvor: felter.hvor || '',
     utlop: felter.utlop || '',
+    // Tom streng betyr «ingen pris lagt inn», og da faller linja tilbake på
+    // anslaget. Null kroner må skrives som 0 for å telle som null.
+    pris: felter.pris === '' || felter.pris == null ? '' : Number(felter.pris),
     done: felter.har ?? linje.har,
   });
 }
@@ -167,7 +215,7 @@ export function fjernVare(linje) {
   if (!linje.id) return;
   if (linje.standard) {
     const d = state.shopping.find((x) => x.id === linje.id);
-    if (d) upsert('shopping', { ...d, done: false, mengde: '', hvor: '', utlop: '' });
+    if (d) upsert('shopping', { ...d, done: false, mengde: '', hvor: '', utlop: '', pris: '' });
     return;
   }
   remove('shopping', linje.id);

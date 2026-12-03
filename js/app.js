@@ -13,6 +13,7 @@ import { renderCalendar, bindCalendar } from './views/calendar.js';
 import { renderTasks, bindTasks } from './views/tasks.js';
 import { renderFood, bindFood } from './views/food.js';
 import { renderMore } from './views/more.js';
+import { renderLister, bindLister } from './views/lister.js';
 import { renderEconomy, bindEconomy } from './views/economy.js';
 import { renderInsurance, bindInsurance } from './views/insurance.js';
 import { renderSettings, bindSettings, resetSettingsDraft, settingsDirty } from './views/settings.js';
@@ -32,6 +33,7 @@ const VIEWS = {
   oppgaver: { icon: '✅', label: 'Gjøremål', tab: true, render: renderTasks, bind: (r) => bindTasks(r, renderMain) },
   mat: { icon: '🍽️', label: 'Mat', tab: true, render: renderFood, bind: (r) => bindFood(r, renderMain) },
   mer: { icon: '☰', label: 'Mer', tab: true, render: renderMore, bind: () => {} },
+  lister: { parent: 'mer', render: renderLister, bind: (r) => bindLister(r, renderMain) },
   okonomi: { parent: 'mer', render: renderEconomy, bind: (r) => bindEconomy(r) },
   forsikring: { parent: 'mer', render: renderInsurance, bind: (r, p) => bindInsurance(r, renderMain, p) },
   hus: { parent: 'mer', render: renderHouse, bind: (r, p) => bindHouse(r, renderMain, p) },

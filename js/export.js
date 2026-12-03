@@ -261,6 +261,164 @@ ${kropp || '  <ul><li><label><span class="n">Ingenting står åpent. 🎉</span>
   });
 }
 
+// ───────────────────────── beredskap ─────────────────────────
+
+const STIL_BEREDSKAP = `
+  label { align-items: flex-start; }
+  input { margin-top: 2px; }
+  h2 {
+    font-size: .85rem; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--dempet); margin: 22px 0 8px;
+  }
+  .status {
+    background: var(--kort); border: 1px solid var(--strek); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 14px;
+  }
+  .bar { height: 8px; border-radius: 999px; background: var(--strek); overflow: hidden; margin: 10px 0 8px; }
+  .bar i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+  .vann { font-size: .88rem; color: var(--dempet); }
+  .advarsel {
+    background: var(--kort); border: 1px solid var(--varsel); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 14px;
+  }
+  .advarsel b { color: var(--varsel); display: block; margin-bottom: 6px; font-size: .9rem; }
+  .advarsel ul { gap: 4px; }
+  .advarsel li { border: 0; background: none; font-size: .9rem; display: flex; gap: 8px; }
+  .advarsel .d { margin-left: auto; color: var(--varsel); font-weight: 600; white-space: nowrap; }
+  .tittel { font-weight: 600; display: block; }
+  .meta { font-size: .84rem; color: var(--dempet); display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 3px; }
+  .meta .over { color: var(--varsel); font-weight: 600; }
+  .merk {
+    display: block; margin-top: 4px; font-size: .84rem; color: var(--dempet);
+    line-height: 1.35; overflow-wrap: anywhere;
+  }
+  /* Overstrykingen males av .n, og text-decoration kan ikke avlyses av et
+     barn – den må tas bort der den settes. Avhaket betyr «dette har vi». */
+  li.av .n, li.av .tittel, li.av .meta { text-decoration: none; }
+  li.av { opacity: 1; border-color: var(--ok); }
+  li.av .e { opacity: 1; }
+  .notat { padding: 14px 16px; }
+  .notat b { display: block; margin-bottom: 3px; }
+  .notat span { font-size: .92rem; color: var(--dempet); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .papir {
+    margin-top: 16px; padding: 12px 14px; border: 1px dashed var(--strek);
+    border-radius: 12px; font-size: .86rem; color: var(--dempet);
+  }
+  @media print {
+    .status, .advarsel, .notat, li { background: #fff; }
+    .papir { display: none; }
+    h2 { break-after: avoid; }
+    .notat { break-inside: avoid; }
+  }`;
+
+/**
+ * Bygger beredskapsarket. Dette er den av de tre eksportene som faktisk er
+ * ment å havne på papir: en beredskapsliste på en telefon uten strøm hjelper
+ * lite. Avhakingen her er en lagertelling – gå gjennom huset og kryss av.
+ *
+ * `grupper` er [{ emoji, navn, liste }] slik skjermen alt har delt dem opp,
+ * så denne fila slipper å vite noe om kategoriene.
+ */
+export function beredskapToHtml({ grupper, notater = [], status, vann, utloper = [], kostnad = null }) {
+  const iDag = today();
+  const utgatt = (l) => l.utlop && l.utlop < iDag;
+  const nok = (n) => Math.round(n).toLocaleString('nb-NO');
+
+  const rad = (l) => {
+    const meta = [
+      l.kostnad != null ? `<span>${l.erAnslag ? '~' : ''}${nok(l.kostnad)} kr</span>` : '',
+      l.mengde ? `<span>${esc(l.mengde)}</span>` : '',
+      l.hvor ? `<span>📍 ${esc(l.hvor)}</span>` : '',
+      l.utlop ? `<span class="${utgatt(l) ? 'over' : ''}">${utgatt(l) ? '⚠️ gikk ut ' : 'til '}${esc(fmtShort(l.utlop))}</span>` : '',
+    ]
+      .filter(Boolean)
+      .join('');
+    return `<li><label><input type="checkbox"${l.har ? ' checked' : ''}>
+      <span class="e">${esc(l.emoji || '📦')}</span>
+      <span class="n"><span class="tittel">${esc(l.navn)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}${
+        l.merk && !l.har ? `<span class="merk">${esc(l.merk)}</span>` : ''
+      }</span></label></li>`;
+  };
+
+  const liste = grupper
+    .filter((g) => g.liste.length)
+    .map(
+      (g) => `  <h2>${esc(g.emoji)} ${esc(g.navn)}</h2>
+  <ul>
+    ${g.liste.map(rad).join('\n    ')}
+  </ul>`,
+    )
+    .join('\n');
+
+  const varsel = utloper.length
+    ? `  <div class="advarsel">
+    <b>${utloper.some(utgatt) ? '⚠️ Noe er gått ut på dato' : '📅 Noe går ut snart'}</b>
+    <ul>
+      ${utloper
+        .map(
+          (l) =>
+            `<li><span>${esc(l.emoji || '📦')}</span><span>${esc(l.navn)}</span><span class="d">${
+              utgatt(l) ? 'gikk ut ' : ''
+            }${esc(fmtShort(l.utlop))}</span></li>`,
+        )
+        .join('\n      ')}
+    </ul>
+  </div>`
+    : '';
+
+  const notatBolk = notater.length
+    ? `\n  <h2>Notater</h2>
+  <ul>
+    ${notater
+      .map(
+        (n) =>
+          `<li class="notat"><b>${esc(n.tittel || 'Uten tittel')}</b>${n.tekst ? `<span>${esc(n.tekst)}</span>` : ''}</li>`,
+      )
+      .join('\n    ')}
+  </ul>`
+    : '';
+
+  return skall({
+    tittel: '🧯 Beredskap',
+    stil: STIL_AVHAKING + STIL_BEREDSKAP,
+    kropp: `  <h1>🧯 Beredskap</h1>
+  <p class="dato">${esc(fmtLong(iDag))}</p>
+  <div class="status">
+    <b>${status.har} av ${status.totalt} på plass</b>
+    <div class="bar"><i style="width:${status.prosent}%"></i></div>
+    <p class="vann">Vannbehov for ${vann.personer} ${vann.personer === 1 ? 'person' : 'personer'}: <b>${vann.liter} liter</b> – 3 liter per person per døgn i 7 dager.</p>
+  </div>
+${varsel}
+  <p class="teller" id="teller"></p>
+${liste}
+${
+  kostnad
+    ? `  <h2>💰 Kostnad</h2>
+  <div class="status kost">
+    <table>
+      <tr><th>Brukt</th><td>${nok(kostnad.brukt)} kr</td></tr>
+      <tr><th>Gjenstår</th><td>${nok(kostnad.gjenstaaende)} kr</td></tr>
+      <tr class="sum"><th>Totalt</th><td>${nok(kostnad.total)} kr</td></tr>
+    </table>
+    ${
+      kostnad.anslag || kostnad.manglerPris
+        ? `<p class="vann">${[
+            kostnad.anslag ? `${kostnad.anslag} av prisene er anslag` : '',
+            kostnad.manglerPris ? `${kostnad.manglerPris} mangler pris` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}.</p>`
+        : '<p class="vann">Alle prisene er deres egne.</p>'
+    }
+  </div>`
+    : ''
+}${notatBolk}
+  <button class="knapp" id="nullstill">↺ Nullstill avhakingen</button>
+  <p class="papir">💡 Skriv ut dette arket og legg det der beredskapen er. En liste på en telefon uten strøm hjelper lite.</p>`,
+    skript: huskeSkript(filNokkel('beredskap'), '✅ Alt er på plass', ' mangler'),
+  });
+}
+
 // ───────────────────────── kalender ─────────────────────────
 
 const STIL_KALENDER = `
@@ -387,6 +545,10 @@ export async function exportList(list, items) {
 
 export async function exportTasks(tasks, members = []) {
   await lever(tasksToHtml(tasks, members), filnavnAv(`gjoremal-${today()}`), 'Gjøremål');
+}
+
+export async function exportBeredskap(data) {
+  await lever(beredskapToHtml(data), filnavnAv(`beredskap-${today()}`), 'Beredskap');
 }
 
 export async function exportEvents(events, members = [], from, to, memberId = null) {

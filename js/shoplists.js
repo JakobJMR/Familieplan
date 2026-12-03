@@ -18,12 +18,21 @@ const PRESETS = {
   annet: [],
 };
 
-export const DEFAULT_LIST = { id: 'main', name: 'Handleliste', emoji: '🛒', kind: 'norge', toPantry: true, reusable: false, order: 0 };
+export const DEFAULT_LIST = { id: 'main', name: 'Handleliste', emoji: '🛒', kind: 'norge', toPantry: true, reusable: false, order: 0, type: 'mat' };
 
-export function allLists() {
+/** Hvor lista hører hjemme: matlistene i «Mat», resten under «Mer → Lister». */
+export const listType = (l) => l?.type || 'mat';
+
+/**
+ * Uten argument: alle listene, slik assistenten og resolveList trenger dem.
+ * Med 'mat' eller 'annet': bare de som hører til den modulen. Lister uten
+ * type regnes som matlister, så ingenting flytter seg av seg selv.
+ */
+export function allLists(type = null) {
   const lists = [...state.lists];
   if (!lists.some((l) => l.id === 'main')) lists.unshift(DEFAULT_LIST);
-  return lists.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const sortert = lists.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  return type ? sortert.filter((l) => listType(l) === type) : sortert;
 }
 export const listById = (id) => allLists().find((l) => l.id === id) || DEFAULT_LIST;
 export const itemsIn = (listId) => state.shopping.filter((x) => (x.listId || 'main') === listId);
