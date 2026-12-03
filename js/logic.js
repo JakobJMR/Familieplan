@@ -68,7 +68,13 @@ export function schedulesOn(s, household, memberId = null) {
 const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
 export function occursOn(ev, s) {
-  if (!ev.date || s < ev.date) return ev.date === s;
+  if (!ev.date) return false;
+  // Flerdagers hendelse: står på hver dag i perioden. Gjentakelse og periode
+  // utelukker hverandre – en ferie gjentas ikke ukentlig.
+  if (ev.endDate && ev.endDate > ev.date && (!ev.repeat || ev.repeat === 'none')) {
+    return s >= ev.date && s <= ev.endDate;
+  }
+  if (s < ev.date) return ev.date === s;
   if (ev.repeat === 'weekly') return diffDays(ev.date, s) % 7 === 0;
   if (ev.repeat === 'yearly') {
     const md = ev.date.slice(5);

@@ -326,8 +326,12 @@ export function beredskapToHtml({ grupper, notater = [], status, vann, utloper =
 
   const rad = (l) => {
     const meta = [
-      l.kostnad != null ? `<span>${l.erAnslag ? '~' : ''}${nok(l.kostnad)} kr</span>` : '',
-      l.mengde ? `<span>${esc(l.mengde)}</span>` : '',
+      l.enhetspris == null
+        ? ''
+        : l.antall > 1
+          ? `<span>${nok(l.antall)}${l.enhet ? ' ' + esc(l.enhet) : ''} × ${l.erAnslag ? '~' : ''}${nok(l.enhetspris)} kr</span><span><b>${nok(l.kostnad)} kr</b></span>`
+          : `<span>${l.erAnslag ? '~' : ''}${nok(l.enhetspris)} kr</span>`,
+      !l.antall && l.mengde ? `<span>${esc(l.mengde)}</span>` : '',
       l.hvor ? `<span>📍 ${esc(l.hvor)}</span>` : '',
       l.utlop ? `<span class="${utgatt(l) ? 'over' : ''}">${utgatt(l) ? '⚠️ gikk ut ' : 'til '}${esc(fmtShort(l.utlop))}</span>` : '',
     ]
