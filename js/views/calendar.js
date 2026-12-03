@@ -1,6 +1,6 @@
 // Kalender: ukevisning med hendelser, frister, søppel og faste aktiviteter.
 
-import { esc, today, addDays, startOfWeek, weekNumber, fmtShort, fmtWeekday, openModal, confirmDialog, toast } from '../util.js';
+import { esc, today, addDays, startOfWeek, weekNumber, fmtShort, fmtWeekday, diffDays, openModal, confirmDialog, toast } from '../util.js';
 import { state, upsert, remove } from '../store.js';
 import { dayType, schedulesOn, eventsOn, garbageOnDay, involves, yearsSince } from '../logic.js';
 import { memberFilter, whoBadges, memberPicker, pickedMembers, pickEmoji } from '../components.js';
@@ -124,14 +124,16 @@ export function eventModal(ev = {}) {
         <input name="title" class="grow" placeholder="Hva skjer? F.eks. Tannlege" value="${esc(ev.title || '')}" maxlength="100" required>
       </div>
       <div class="row2">
-        <label class="field"><span>Dato</span><input type="date" name="date" value="${esc(ev.date || today())}" required></label>
-        <label class="field"><span>Gjentas</span>
-          <select name="repeat">
-            <option value="none" ${ev.repeat === 'none' || !ev.repeat ? 'selected' : ''}>Nei</option>
-            <option value="weekly" ${ev.repeat === 'weekly' ? 'selected' : ''}>Hver uke</option>
-            <option value="yearly" ${ev.repeat === 'yearly' ? 'selected' : ''}>Hvert år (bursdag o.l.)</option>
-          </select></label>
+        <label class="field"><span>Fra dato</span><input type="date" name="date" value="${esc(ev.date || today())}" required></label>
+        <label class="field"><span>Til dato</span><input type="date" name="endDate" value="${esc(ev.endDate || '')}"></label>
       </div>
+      <p class="hint" data-spenn style="margin:-6px 0 14px"></p>
+      <label class="field"><span>Gjentas</span>
+        <select name="repeat">
+          <option value="none" ${ev.repeat === 'none' || !ev.repeat ? 'selected' : ''}>Nei</option>
+          <option value="weekly" ${ev.repeat === 'weekly' ? 'selected' : ''}>Hver uke</option>
+          <option value="yearly" ${ev.repeat === 'yearly' ? 'selected' : ''}>Hvert år (bursdag o.l.)</option>
+        </select></label>
       <label class="toggle-line"><input type="checkbox" name="allday" ${allDay ? 'checked' : ''}> Hele dagen</label>
       <div class="row2 times" ${allDay ? 'hidden' : ''}>
         <label class="field"><span>Fra</span><input type="time" name="start" value="${esc(ev.start || '')}"></label>
@@ -152,6 +154,29 @@ export function eventModal(ev = {}) {
       const emojiBtn = root.querySelector('[data-emoji]');
       emojiBtn.onclick = () => pickEmoji(EVENT_EMOJIS, emoji, (e) => ((emoji = e), (emojiBtn.textContent = e)));
       f.allday.onchange = () => (root.querySelector('.times').hidden = f.allday.checked);
+
+      // Periode og gjentakelse utelukker hverandre, og det skal være synlig
+      const spenn = root.querySelector('[data-spenn]');
+      const visSpenn = () => {
+        const fra = f.date.value;
+        const til = f.endDate.value;
+        const flerdagers = til && fra && til > fra;
+        f.repeat.disabled = !!flerdagers;
+        if (flerdagers) f.repeat.value = 'none';
+        if (!til || !fra) {
+          spenn.textContent = 'La «Til dato» stå tom for en hendelse på én dag.';
+        } else if (til < fra) {
+          spenn.textContent = '⚠️ Til-datoen er før fra-datoen.';
+        } else if (til === fra) {
+          spenn.textContent = 'Samme dag.';
+        } else {
+          const n = diffDays(fra, til) + 1;
+          spenn.textContent = `${n} dager – står i kalenderen hver dag i perioden. Gjentakelse er slått av for en periode.`;
+        }
+      };
+      f.date.addEventListener('change', visSpenn);
+      f.endDate.addEventListener('change', visSpenn);
+      visSpenn();
       f.title.addEventListener('input', () => {
         // Foreslå emoji ut fra tittelen hvis brukeren ikke har valgt selv
         if (editing || emoji !== '📅') return;
@@ -165,11 +190,14 @@ export function eventModal(ev = {}) {
         if (!title) return toast('Skriv hva som skjer.', 'error');
         if (!f.date.value) return toast('Velg en dato.', 'error');
         const allday = f.allday.checked;
+        const slutt = f.endDate.value;
+        if (slutt && slutt < f.date.value) return toast('Til-datoen kan ikke være før fra-datoen.', 'error');
         const item = {
           ...(editing ? { id: ev.id } : {}),
           title,
           emoji: emojiBtn.textContent.trim() || emoji,
           date: f.date.value,
+          endDate: slutt && slutt > f.date.value ? slutt : null,
           start: allday ? null : f.start.value || null,
           end: allday ? null : f.end.value || null,
           repeat: f.repeat.value,

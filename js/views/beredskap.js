@@ -153,14 +153,29 @@ function gruppe(kat, liste, members) {
   </ul>`;
 }
 
+/**
+ * «14 bokser × 50 kr = 700 kr». Enhetsprisen er det som står oppgitt;
+ * totalen er utregnet. Er det bare én, sløyfes regnestykket.
+ */
+function prisLinje(l) {
+  if (l.enhetspris == null) return '<span class="bs-pris mangler">pris?</span>';
+  const a = l.erAnslag ? 'anslag' : '';
+  const enhet = l.enhet ? ` ${esc(l.enhet)}` : '';
+  if (l.antall === 1) {
+    return `<span class="bs-pris ${a}">${l.erAnslag ? '~' : ''}${kr(l.enhetspris)} kr</span>`;
+  }
+  return `<span class="bs-pris ${a}">${kr(l.antall)}${enhet} × ${l.erAnslag ? '~' : ''}${kr(l.enhetspris)} kr</span>
+    <span class="bs-sum-rad ${a}">= ${kr(l.kostnad)} kr</span>`;
+}
+
 function rad(l, members) {
   const n = l.std ? `std:${l.std}` : `id:${l.id}`;
   const notis = anbefaltTekst(l, members);
   const detaljer = [
-    l.kostnad != null
-      ? `<span class="bs-pris ${l.erAnslag ? 'anslag' : ''}">${l.erAnslag ? '~' : ''}${kr(l.kostnad)} kr</span>`
-      : '<span class="bs-pris mangler">pris?</span>',
-    l.mengde ? `<span class="bs-mengde">${esc(l.mengde)}</span>` : '',
+    prisLinje(l),
+    // Mengde som fritekst fra før antall og enhetspris kom – vises så det
+    // ikke forsvinner, men skjemaet bruker de nye feltene
+    !l.antall && l.mengde ? `<span class="bs-mengde">${esc(l.mengde)}</span>` : '',
     l.hvor ? `<span class="bs-hvor">📍 ${esc(l.hvor)}</span>` : '',
     l.utlop ? `<span class="bs-utl ${erUtgatt(l) ? 'over' : ''}">${erUtgatt(l) ? '⚠️ gikk ut ' : 'til '}${esc(fmtShort(l.utlop))}</span>` : '',
   ]
@@ -266,10 +281,12 @@ function vareModal(l) {
               </select></label>`
       }
       <label class="toggle-line"><input type="checkbox" name="har" ${l.har ? 'checked' : ''}> Dette har vi</label>
-      <div class="row2">
-        <label class="field"><span>Mengde</span><input name="mengde" placeholder="f.eks. 12 flasker" value="${esc(l.mengde || '')}" maxlength="40"></label>
-        <label class="field"><span>Pris (kr)</span><input inputmode="numeric" name="pris" placeholder="${l.estimat != null ? `anslag ${l.estimat}` : ''}" value="${l.pris != null ? esc(String(l.pris)) : ''}"></label>
+      <div class="row3">
+        <label class="field"><span>Antall</span><input inputmode="numeric" name="antall" value="${esc(String(l.antall ?? 1))}"></label>
+        <label class="field"><span>Enhet</span><input name="enhet" placeholder="stk" value="${esc(l.enhet || '')}" maxlength="20"></label>
+        <label class="field"><span>Pris per enhet</span><input inputmode="numeric" name="pris" placeholder="${l.estimat != null ? `anslag ${l.estimat}` : 'kr'}" value="${l.pris != null ? esc(String(l.pris)) : ''}"></label>
       </div>
+      <p class="bs-regnestykke" data-sum></p>
       <label class="field"><span>Utløper</span><input type="date" name="utlop" value="${esc(l.utlop || '')}"></label>
       <label class="field"><span>Hvor ligger det?</span><input name="hvor" placeholder="f.eks. boden, nederste hylle" value="${esc(l.hvor || '')}" maxlength="60"></label>
       <div class="modal-actions">
@@ -282,6 +299,22 @@ function vareModal(l) {
     (rot, close) => {
       const form = rot.querySelector('form');
       const f = form.elements;
+      // Vis regnestykket mens de skriver, så totalen aldri er en overraskelse
+      const sumFelt = rot.querySelector('[data-sum]');
+      const visSum = () => {
+        const a = Number(String(f.antall.value).replace(',', '.'));
+        const p = f.pris.value.trim() === '' ? l.estimat : Number(String(f.pris.value).replace(',', '.'));
+        if (!Number.isFinite(a) || !Number.isFinite(p)) {
+          sumFelt.textContent = p == null ? 'Legg inn pris per enhet for å få en sum.' : '';
+          return;
+        }
+        const enhet = f.enhet.value.trim() || 'stk';
+        const anslag = f.pris.value.trim() === '' ? ' (anslag)' : '';
+        sumFelt.innerHTML = `${kr(a)} ${esc(enhet)} × ${kr(p)} kr${anslag} = <b>${kr(a * p)} kr</b>`;
+      };
+      ['antall', 'enhet', 'pris'].forEach((n) => f[n].addEventListener('input', visSum));
+      visSum();
+
       const knapp = rot.querySelector('[data-emoji]');
       knapp?.addEventListener('click', () =>
         pickEmoji(['📦', '💧', '🥫', '🔦', '🔋', '🕯️', '💊', '🩹', '🧼', '🧻', '📻', '💵', '🔥', '🧥', '🐾'], emoji, (e) => {
@@ -299,7 +332,8 @@ function vareModal(l) {
           navn,
           emoji: l.standard ? l.emoji : knapp.textContent.trim() || emoji,
           kat: l.standard ? l.kat : f.kat.value,
-          mengde: f.mengde.value.trim(),
+          antall: f.antall.value.trim().replace(',', '.'),
+          enhet: f.enhet.value.trim(),
           hvor: f.hvor.value.trim(),
           pris: f.pris.value.trim().replace(',', '.'),
           utlop: f.utlop.value,
