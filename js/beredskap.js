@@ -25,6 +25,7 @@ export const KATEGORIER = [
   { id: 'helse', navn: 'Legemidler og førstehjelp', emoji: '💊' },
   { id: 'hygiene', navn: 'Hygiene', emoji: '🧼' },
   { id: 'info', navn: 'Informasjon', emoji: '📻' },
+  { id: 'dok', navn: 'Bøker og dokumenter', emoji: '📚' },
   { id: 'betaling', navn: 'Betaling', emoji: '💳' },
   { id: 'jakt', navn: 'Jakt og fiske', emoji: '🎣' },
   { id: 'annet', navn: 'Annet', emoji: '📦' },
@@ -72,6 +73,11 @@ export const STANDARD = [
   { std: 'info-radio', navn: 'DAB-radio på batteri, sveiv eller sol', emoji: '📻', kat: 'info', estimat: 600 },
   { std: 'info-powerbank', navn: 'Ladet powerbank', emoji: '🔌', kat: 'info', estimat: 400 },
   { std: 'info-numre', navn: 'Viktige telefonnumre på papir', emoji: '📄', kat: 'info', estimat: 0, merk: 'Nød, legevakt, veterinær, familie og naboer.' },
+
+  { std: 'dok-papirer', navn: 'Kopi av viktige papirer', emoji: '📄', kat: 'dok', estimat: 250, merk: 'Pass, fødselsattester, forsikringspapirer og kontonumre, på papir i en vanntett mappe. Skannet inn i appen hjelper ikke når strømmen og telefonen er borte.' },
+  { std: 'dok-kart', navn: 'Papirkart over nærområdet', emoji: '🗺️', kat: 'dok', estimat: 150, merk: 'Veien til legevakt, hytta eller familie – uten mobildekning.' },
+  { std: 'dok-bruksanvisning', navn: 'Bruksanvisninger på papir', emoji: '📘', kat: 'dok', estimat: 0, merk: 'Vedovn, aggregat, vannfilter. Skriv ut de du vil trenge i mørket.' },
+  { std: 'dok-boker', navn: 'Bøker, spill og kortstokk', emoji: '📚', kat: 'dok', estimat: 0, merk: 'Noe å gjøre når skjermene er døde. Særlig med barn i huset.' },
 
   { std: 'bet-kontanter', navn: 'Kontanter i små sedler', emoji: '💵', kat: 'betaling', estimat: 2000, merk: 'Dette er penger dere fortsatt eier – men de er bundet opp, så de teller med i summen.' },
   { std: 'bet-kort', navn: 'Flere betalingskort', emoji: '💳', kat: 'betaling', estimat: 0 },
