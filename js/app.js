@@ -23,6 +23,7 @@ import { renderWine, bindWine } from './views/wine.js';
 import { renderProducts, bindProducts } from './views/products.js';
 import { refreshWidgets } from './views/widgets.js';
 import { bindMemberFilter } from './components.js';
+import { allLists, harKode, erApen } from './shoplists.js';
 
 const app = document.getElementById('app');
 let mode = 'gate'; // 'gate' | 'onboarding' | 'main'
@@ -75,7 +76,12 @@ function renderMain() {
   const focusId = active?.id && app.contains(active) ? active.id : null;
   const sel = focusId && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
   const scroll = window.scrollY;
-  const openShop = state.shopping.filter((s) => !s.done).length;
+  // Merket på Mat-fanen skal bare telle matlistene: ikke beredskapen, ikke
+  // listene under «Mer», og ikke lister som er skjult bak en kode – et tall
+  // der ville røpet at noe er lagt inn på ønskelista.
+  const matLister = allLists('mat').filter((l) => !(harKode(l) && !erApen(l)));
+  const matIder = new Set(matLister.map((l) => l.id));
+  const openShop = state.shopping.filter((s) => !s.done && matIder.has(s.listId || 'main')).length;
   const overdue = overdueCount();
 
   app.innerHTML = `

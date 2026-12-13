@@ -76,3 +76,53 @@ export function pickEmoji(presets, current, onPick) {
 export function emptyState(emoji, title, text = '') {
   return `<div class="empty"><div class="empty-emoji">${emoji}</div><p class="empty-title">${esc(title)}</p>${text ? `<p class="muted">${esc(text)}</p>` : ''}</div>`;
 }
+
+/**
+ * Skjermen som vises i stedet for en liste med kode på.
+ *
+ * Navnet står fortsatt, med hengelås – at lista finnes er ingen hemmelighet,
+ * det er innholdet som er det. Hadde den vært helt usynlig, hadde du heller
+ * ingen vei inn i den.
+ */
+export function laastListe(list) {
+  return `<section class="laast">
+    <div class="laast-ikon">🔒</div>
+    <h2>${esc(list.emoji || '📋')} ${esc(list.name)}</h2>
+    <p class="muted">Denne lista er skjult bak en kode.</p>
+    <form class="laast-form" data-apne-liste novalidate>
+      <input type="password" inputmode="numeric" name="kode" maxlength="4" autocomplete="off"
+             placeholder="••••" aria-label="Firesifret kode">
+      <button class="btn primary" type="submit">Lås opp</button>
+    </form>
+    <p class="laast-feil" data-feil hidden>Feil kode.</p>
+  </section>`;
+}
+
+/**
+ * Kobler låseskjermen. `onApnet` kalles når koden stemmer.
+ * Tastaturet er numerisk, og fire sifre sender skjemaet av seg selv.
+ */
+export function bindLaastListe(root, list, sjekk, onApnet) {
+  const form = root.querySelector('[data-apne-liste]');
+  if (!form) return;
+  const felt = form.elements.kode;
+  const feil = root.querySelector('[data-feil]');
+
+  felt.focus();
+  felt.addEventListener('input', () => {
+    felt.value = felt.value.replace(/\D/g, '').slice(0, 4);
+    feil.hidden = true;
+    if (felt.value.length === 4) form.requestSubmit();
+  });
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (await sjekk(list, felt.value)) return onApnet();
+    feil.hidden = false;
+    felt.value = '';
+    felt.focus();
+    form.classList.remove('rist');
+    void form.offsetWidth; // tving omstart av animasjonen
+    form.classList.add('rist');
+  };
+}

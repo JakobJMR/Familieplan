@@ -110,3 +110,58 @@ export function suggestions(listId, max = 14) {
   }
   return out;
 }
+
+// ───────────────────────── kode på liste ─────────────────────────
+//
+// En valgfri firesifret kode som skjuler innholdet i en liste for andre som
+// bruker appen – typisk en ønskeliste du ikke vil at resten av familien skal
+// bla i. Som familie-PIN-en lagres bare en saltet hash, aldri koden.
+//
+// Dette er en skjuling, ikke en sikkerhetslås: alle som har tilgang til
+// familiens database kan fortsatt se innholdet der. Den holder nysgjerrige
+// øyne ute av appen, ikke noen som leter.
+
+async function sha256(tekst) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tekst));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export const harKode = (l) => !!l?.kodeHash;
+
+/** Lager salt og hash for en ny kode. Tom kode fjerner låsen. */
+export async function lagKode(kode) {
+  if (!kode) return { kodeHash: null, kodeSalt: null };
+  const salt = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  return { kodeSalt: salt, kodeHash: await sha256(`${salt}:${kode}`) };
+}
+
+export async function sjekkKode(l, kode) {
+  if (!harKode(l)) return true;
+  return (await sha256(`${l.kodeSalt}:${kode}`)) === l.kodeHash;
+}
+
+// Opplåsingen varer så lenge fanen er åpen, og forsvinner når appen lukkes
+const APNE = 'fd.listerApnet';
+const apnede = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(APNE) || '[]');
+  } catch {
+    return [];
+  }
+};
+export const erApen = (l) => !harKode(l) || apnede().includes(l.id);
+export function apne(listId) {
+  try {
+    const a = apnede();
+    if (!a.includes(listId)) sessionStorage.setItem(APNE, JSON.stringify([...a, listId]));
+  } catch {
+    /* privat vindu – da må koden tastes hver gang */
+  }
+}
+export function lukk(listId) {
+  try {
+    sessionStorage.setItem(APNE, JSON.stringify(apnede().filter((x) => x !== listId)));
+  } catch {
+    /* ignorer */
+  }
+}
