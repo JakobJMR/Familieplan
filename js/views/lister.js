@@ -7,8 +7,9 @@
 
 import { esc, openModal, confirmDialog, toast, uid } from '../util.js';
 import { state, upsert, remove } from '../store.js';
-import { emptyState, pickEmoji } from '../components.js';
-import { allLists, listById, itemsIn, openCount, resetList } from '../shoplists.js';
+import { emptyState, pickEmoji, laastListe, bindLaastListe } from '../components.js';
+import { allLists, listById, itemsIn, openCount, resetList,
+         harKode, lagKode, sjekkKode, erApen, apne } from '../shoplists.js';
 import { exportList } from '../export.js';
 import { renderBeredskap, bindBeredskap } from './beredskap.js';
 import { status as beredskapStatus } from '../beredskap.js';
@@ -44,7 +45,7 @@ function faner() {
       .map(
         (l) =>
           `<button class="chip ${l.id === valgt ? 'on' : ''}" data-liste="${esc(l.id)}">${esc(l.emoji || '📋')} ${esc(l.name)}${
-            openCount(l.id) ? ` <span class="chip-count">${openCount(l.id)}</span>` : ''
+            harKode(l) && !erApen(l) ? ' 🔒' : openCount(l.id) ? ` <span class="chip-count">${openCount(l.id)}</span>` : ''
           }</button>`,
       )
       .join('')}
@@ -63,7 +64,9 @@ export function renderLister() {
     valgt = lister[0]?.id || BEREDSKAP;
     return hode + (valgt === BEREDSKAP ? renderBeredskap() : listeSkjerm(listById(valgt)));
   }
-  return hode + listeSkjerm(listById(valgt));
+  const l = listById(valgt);
+  if (harKode(l) && !erApen(l)) return hode + laastListe(l);
+  return hode + listeSkjerm(l);
 }
 
 function listeSkjerm(list) {
@@ -125,6 +128,12 @@ export function bindLister(root, rerender) {
   if (valgt === BEREDSKAP) return bindBeredskap(root, rerender);
 
   const list = listById(valgt);
+  if (harKode(list) && !erApen(list)) {
+    return bindLaastListe(root, list, sjekkKode, () => {
+      apne(list.id);
+      rerender();
+    });
+  }
 
   root.querySelector('[data-add]').onsubmit = (e) => {
     e.preventDefault();
@@ -212,6 +221,14 @@ function listeModal(l, rerender) {
         <input name="name" class="grow" placeholder="F.eks. Hyttetur, Pakkeliste, Verktøy" value="${esc(l.name || '')}" maxlength="30" required>
       </div>
       <label class="toggle-line"><input type="checkbox" name="reusable" ${l.reusable ?? true ? 'checked' : ''}> ↺ Gjenbrukbar – punktene blir stående, bare avhakingen nullstilles</label>
+      <label class="field"><span>Kode (valgfritt)</span>
+        <input type="password" inputmode="numeric" name="kode" maxlength="4" autocomplete="off"
+               placeholder="${harKode(l) ? 'satt – skriv ny for å endre' : 'fire siffer'}"></label>
+      <p class="hint">${
+        harKode(l)
+          ? 'Lista er skjult bak en kode. Skriv <b>0</b> for å fjerne den.'
+          : 'Fire siffer skjuler innholdet for andre som bruker appen. Fin til ønskelister.'
+      }</p>
       <p class="hint">Passer for lister dere bruker om igjen: pakkeliste til hytta, utstyr til skituren, vårrydding.</p>
       ${
         endrer
@@ -236,13 +253,24 @@ function listeModal(l, rerender) {
       eb.onclick = () =>
         pickEmoji(['📋', '🎒', '🧳', '🏕️', '🔨', '🧰', '🚗', '⛷️', '🎣', '🧹', '🎁', '📦', '🐶', '🌱'], emoji, (e) => ((emoji = e), (eb.textContent = e)));
 
-      form.onsubmit = (e) => {
+      form.onsubmit = async (e) => {
         e.preventDefault();
         const navn = f.name.value.trim();
         if (!navn) return toast('Gi lista et navn.', 'error');
         const type = endrer ? f.type.value : 'annet';
+
+        // Tomt felt lar koden stå. «0» fjerner den.
+        const tastet = f.kode.value.trim();
+        let kodeFelt = {};
+        if (tastet === '0') kodeFelt = await lagKode(null);
+        else if (tastet) {
+          if (!/^\d{4}$/.test(tastet)) return toast('Koden må være fire siffer.', 'error');
+          kodeFelt = await lagKode(tastet);
+        }
+
         const lagret = upsert('lists', {
           ...l,
+          ...kodeFelt,
           id: l.id || uid(),
           name: navn,
           emoji,
@@ -253,6 +281,10 @@ function listeModal(l, rerender) {
           createdAt: l.createdAt || new Date().toISOString(),
         });
         close();
+        if (tastet && tastet !== '0') {
+          apne(lagret.id);
+          toast('🔒 Lista er skjult bak koden. Den skjuler for andre i appen, men beskytter ikke dataene.', 'ok');
+        }
         if (type === 'mat') {
           settValgt(BEREDSKAP);
           toast(`🍽️ «${navn}» ligger nå under Mat.`, 'ok');

@@ -3,8 +3,9 @@
 
 import { esc, openModal, confirmDialog, toast } from '../util.js';
 import { state, upsert, remove } from '../store.js';
-import { emptyState, pickEmoji } from '../components.js';
-import { KINDS, allLists, listById, listType, itemsIn, openCount, addItem, suggestions, resetList } from '../shoplists.js';
+import { emptyState, pickEmoji, laastListe, bindLaastListe } from '../components.js';
+import { KINDS, allLists, listById, listType, itemsIn, openCount, addItem, suggestions, resetList,
+         harKode, lagKode, sjekkKode, erApen, apne } from '../shoplists.js';
 import { exportList } from '../export.js';
 import { addToPantry } from './pantry.js';
 
@@ -26,20 +27,30 @@ const setCurrent = (id) => {
   }
 };
 
+/** Fanestripa. Tegnes både over lista og over låseskjermen. */
+function faneStripe(lists, list) {
+  return `  <div class="list-tabs">
+    ${lists.map((l) => `<button class="chip ${l.id === list.id ? 'on' : ''}" data-list="${esc(l.id)}">${esc(l.emoji || KINDS[l.kind]?.flag || '🛒')} ${esc(l.name)}${
+      harKode(l) && !erApen(l) ? ' 🔒' : openCount(l.id) ? ` <span class="chip-count">${openCount(l.id)}</span>` : ''
+    }</button>`).join('')}
+    <button class="chip ghost-chip" data-new-list>＋ Ny liste</button>
+  </div>`;
+}
+
 export function renderShopping() {
   const lists = allLists('mat');
   if (!lists.some((l) => l.id === current)) current = 'main';
   const list = listById(current);
+  // Er lista skjult bak en kode, vises låseskjermen i stedet for innholdet.
+  // Fanene blir stående, så du kan bla videre til en annen liste.
+  if (harKode(list) && !erApen(list)) return faneStripe(lists, list) + laastListe(list);
   const items = itemsIn(list.id);
   const open = items.filter((x) => !x.done).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
   const done = items.filter((x) => x.done);
   const sugg = suggestions(list.id);
 
   return `
-  <div class="list-tabs">
-    ${lists.map((l) => `<button class="chip ${l.id === list.id ? 'on' : ''}" data-list="${esc(l.id)}">${esc(l.emoji || KINDS[l.kind]?.flag || '🛒')} ${esc(l.name)}${openCount(l.id) ? ` <span class="chip-count">${openCount(l.id)}</span>` : ''}</button>`).join('')}
-    <button class="chip ghost-chip" data-new-list>＋ Ny liste</button>
-  </div>
+  ${faneStripe(lists, list)}
   <form class="quick-add" data-add>
     <input id="shop-input" name="name" placeholder="Legg til på «${esc(list.name)}» …" maxlength="80" autocomplete="off" enterkeyhint="enter">
     <button class="btn primary" type="submit" aria-label="Legg til">＋</button>
@@ -81,6 +92,19 @@ function item(x) {
 }
 
 export function bindShopping(root, rerender) {
+  // Bindes før låsesjekken, så du kan bla videre til en annen liste i stedet
+  // for å stå fast på låseskjermen
+  root.querySelectorAll('[data-list]').forEach((b) => (b.onclick = () => (setCurrent(b.dataset.list), rerender())));
+  root.querySelector('[data-new-list]').onclick = () => listModal({}, rerender);
+
+  const valgt = listById(current);
+  if (harKode(valgt) && !erApen(valgt)) {
+    return bindLaastListe(root, valgt, sjekkKode, () => {
+      apne(valgt.id);
+      rerender();
+    });
+  }
+
   const form = root.querySelector('[data-add]');
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -90,8 +114,6 @@ export function bindShopping(root, rerender) {
     text.split(/,| og /).forEach((n) => addItem(current, n));
     document.getElementById('shop-input')?.focus();
   };
-  root.querySelectorAll('[data-list]').forEach((b) => (b.onclick = () => (setCurrent(b.dataset.list), rerender())));
-  root.querySelector('[data-new-list]').onclick = () => listModal({}, rerender);
   root.querySelector('[data-list-settings]').onclick = () => listModal(listById(current), rerender);
   root.querySelectorAll('[data-quick]').forEach((b) => (b.onclick = () => addItem(current, b.dataset.quick, b.dataset.emoji || undefined)));
   root.querySelectorAll('[data-toggle]').forEach((b) => {
@@ -153,7 +175,15 @@ function listModal(l, rerender) {
                 <option value="mat" ${listType(l) === 'mat' ? 'selected' : ''}>🍽️ Mat – sammen med handlelistene</option>
                 <option value="annet" ${listType(l) === 'annet' ? 'selected' : ''}>📋 Lister – under «Mer»</option>
               </select></label>
-             <p class="hint">Lister som ikke handler om mat – pakkelister, utstyr, ting å gjøre på hytta – hører hjemme under «Mer → Lister». Da holder Mat-fanen seg til mat.</p>`
+             <label class="field"><span>Kode (valgfritt)</span>
+        <input type="password" inputmode="numeric" name="kode" maxlength="4" autocomplete="off"
+               placeholder="${harKode(l) ? 'satt – skriv ny for å endre' : 'fire siffer'}"></label>
+      <p class="hint">${
+        harKode(l)
+          ? 'Lista er skjult bak en kode. Skriv <b>0</b> i feltet for å fjerne koden.'
+          : 'Setter du en firesifret kode, må den tastes for å se innholdet. Fin til ønskelister. Den skjuler lista for andre som bruker appen, men den beskytter ikke dataene — se forklaringen når du lagrer.'
+      }</p>
+      <p class="hint">Lister som ikke handler om mat – pakkelister, utstyr, ting å gjøre på hytta – hører hjemme under «Mer → Lister». Da holder Mat-fanen seg til mat.</p>`
       }
       <label class="toggle-line"><input type="checkbox" name="toPantry" ${l.toPantry ?? true ? 'checked' : ''}> Avhakede varer legges i «Hjemme»-lageret</label>
       <label class="toggle-line"><input type="checkbox" name="reusable" ${l.reusable ? 'checked' : ''}> ↺ Gjenbrukbar liste – varene blir stående, bare avhakingen nullstilles</label>
@@ -174,13 +204,27 @@ function listModal(l, rerender) {
         if (emoji === '🛒' || emoji === '🇳🇴' || emoji === '🇸🇪') (emoji = KINDS[f.kind.value].flag), (eb.textContent = emoji);
         if (!editing && !f.name.value.trim()) f.name.value = f.kind.value === 'sverige' ? 'Svensk' : f.kind.value === 'norge' ? 'Norsk' : '';
       };
-      form.onsubmit = (e) => {
+      form.onsubmit = async (e) => {
         e.preventDefault();
         const name = f.name.value.trim();
         if (!name) return toast('Gi lista et navn.', 'error');
         const type = f.type ? f.type.value : 'mat';
         const flyttes = type !== 'mat';
-        const saved = upsert('lists', { ...l, name, emoji, kind: f.kind.value, type, toPantry: f.toPantry.checked, reusable: f.reusable.checked, order: l.order ?? allLists().length });
+
+        // Tomt felt lar koden stå som den er. «0» fjerner den.
+        const tastet = f.kode.value.trim();
+        let kodeFelt = {};
+        if (tastet === '0') kodeFelt = await lagKode(null);
+        else if (tastet) {
+          if (!/^\d{4}$/.test(tastet)) return toast('Koden må være fire siffer.', 'error');
+          kodeFelt = await lagKode(tastet);
+        }
+
+        const saved = upsert('lists', { ...l, ...kodeFelt, name, emoji, kind: f.kind.value, type, toPantry: f.toPantry.checked, reusable: f.reusable.checked, order: l.order ?? allLists().length });
+        if (tastet && tastet !== '0') {
+          apne(saved.id);
+          toast('🔒 Lista er skjult bak koden. Den skjuler for andre i appen, men beskytter ikke dataene.', 'ok');
+        }
         // Flyttes lista ut av Mat, kan den ikke bli stående som valgt her
         setCurrent(flyttes ? 'main' : saved.id);
         close();
