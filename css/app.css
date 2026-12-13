@@ -1038,3 +1038,24 @@ input[type=date], input[type=time] {
 /* Sikkerhetsnett: ingenting inne i en visning skal kunne dra siden sidelengs.
    clip i stedet for hidden, så sticky-elementer fortsatt virker. */
 .content { overflow-x: clip; }
+
+/* ── Liste skjult bak kode ─────────────────────────────────────────────── */
+.laast {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 44px 20px; text-align: center;
+}
+.laast-ikon { font-size: 2.4rem; opacity: .7; }
+.laast h2 { font-size: 1.15rem; margin: 0; }
+.laast .muted { margin: 0; }
+.laast-form { display: flex; gap: 8px; margin-top: 8px; }
+.laast-form input {
+  width: 128px; text-align: center; font-size: 1.5rem; letter-spacing: .4em;
+  padding-left: .4em; font-variant-numeric: tabular-nums;
+}
+.laast-feil { color: var(--alert); font-weight: 600; font-size: .9rem; margin: 2px 0 0; }
+.laast-form.rist { animation: rist .3s; }
+@keyframes rist {
+  25% { transform: translateX(-7px); }
+  75% { transform: translateX(7px); }
+}
+@media (prefers-reduced-motion: reduce) { .laast-form.rist { animation: none; } }
