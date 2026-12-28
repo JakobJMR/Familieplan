@@ -10,7 +10,7 @@ import { state, upsert, remove } from '../store.js';
 import { emptyState, pickEmoji, laastListe, bindLaastListe } from '../components.js';
 import { allLists, listById, itemsIn, openCount, resetList,
          harKode, lagKode, sjekkKode, erApen, apne } from '../shoplists.js';
-import { exportList } from '../export.js';
+import { delListe } from '../export.js';
 import { renderBeredskap, bindBeredskap } from './beredskap.js';
 import { status as beredskapStatus } from '../beredskap.js';
 
@@ -168,7 +168,7 @@ export function bindLister(root, rerender) {
   });
 
   root.querySelector('[data-innstillinger]')?.addEventListener('click', () => listeModal(list, rerender));
-  root.querySelector('[data-eksport]')?.addEventListener('click', () => exportList(list, itemsIn(list.id)));
+  root.querySelector('[data-eksport]')?.addEventListener('click', () => delListe(list, itemsIn(list.id)));
 }
 
 function vareModal(x) {
@@ -221,6 +221,8 @@ function listeModal(l, rerender) {
         <input name="name" class="grow" placeholder="F.eks. Hyttetur, Pakkeliste, Verktøy" value="${esc(l.name || '')}" maxlength="30" required>
       </div>
       <label class="toggle-line"><input type="checkbox" name="reusable" ${l.reusable ?? true ? 'checked' : ''}> ↺ Gjenbrukbar – punktene blir stående, bare avhakingen nullstilles</label>
+      <label class="toggle-line"><input type="checkbox" name="minnOm" ${l.minnOm ? 'checked' : ''}> 🔔 Minn meg på det som ikke er haket av</label>
+      <p class="hint">Tas med i kveldsvarselet hver kveld, til alt er haket av eller lista slettes.</p>
       <label class="field"><span>Kode (valgfritt)</span>
         <input type="password" inputmode="numeric" name="kode" maxlength="4" autocomplete="off"
                placeholder="${harKode(l) ? 'satt – skriv ny for å endre' : 'fire siffer'}"></label>
@@ -275,6 +277,7 @@ function listeModal(l, rerender) {
           name: navn,
           emoji,
           type,
+          minnOm: f.minnOm.checked,
           reusable: f.reusable.checked,
           toPantry: false,
           order: l.order ?? allLists().length,

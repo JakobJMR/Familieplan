@@ -6,7 +6,7 @@ import { state, upsert, remove } from '../store.js';
 import { emptyState, pickEmoji, laastListe, bindLaastListe } from '../components.js';
 import { KINDS, allLists, listById, listType, itemsIn, openCount, addItem, suggestions, resetList,
          harKode, lagKode, sjekkKode, erApen, apne } from '../shoplists.js';
-import { exportList } from '../export.js';
+import { delListe } from '../export.js';
 import { addToPantry } from './pantry.js';
 
 // Denne skjermen er bare mat. Beredskap og andre lister ligger under
@@ -128,7 +128,7 @@ export function bindShopping(root, rerender) {
     // Rekkefølgen i fila skal være den samme som på skjermen: uhandlet først
     const alle = itemsIn(list.id);
     const sortert = [...alle.filter((x) => !x.done), ...alle.filter((x) => x.done)];
-    await exportList(list, sortert).catch(() => toast('Klarte ikke lage fila.', 'error'));
+    delListe(list, sortert);
   });
 
   root.querySelector('[data-clear]')?.addEventListener('click', () => {
@@ -165,9 +165,19 @@ function listModal(l, rerender) {
       </div>
       <label class="field"><span>Type liste (styrer forslagene)</span>
         <select name="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${(l.kind || 'norge') === k ? 'selected' : ''}>${v.flag} ${v.label}</option>`).join('')}</select></label>
+      <label class="toggle-line"><input type="checkbox" name="minnOm" ${l.minnOm ? 'checked' : ''}> 🔔 Minn meg på det som ikke er haket av</label>
+      <p class="hint">Tas med i kveldsvarselet hver kveld, til alt er haket av eller lista slettes. Krever at varsler er slått på under Innstillinger.</p>
+      <label class="field"><span>Kode (valgfritt)</span>
+        <input type="password" inputmode="numeric" name="kode" maxlength="4" autocomplete="off"
+               placeholder="${harKode(l) ? 'satt – skriv ny for å endre' : 'fire siffer'}"></label>
+      <p class="hint">${
+        harKode(l)
+          ? 'Lista er skjult bak en kode. Skriv <b>0</b> i feltet for å fjerne koden.'
+          : 'Setter du en firesifret kode, må den tastes for å se innholdet. Fin til ønskelister. Den skjuler lista for andre som bruker appen, men beskytter ikke dataene.'
+      }</p>
       ${
-        // Hovedlista blir stående. Flyttes den, står Mat igjen uten en eneste
-        // liste, og da er det ingen åpenbar vei tilbake.
+        // Hovedlista blir stående i Mat. Flyttes den, står Mat igjen uten en
+        // eneste liste, og da er det ingen åpenbar vei tilbake.
         l.id === 'main'
           ? ''
           : `<label class="field"><span>Hvor hører lista hjemme?</span>
@@ -175,15 +185,7 @@ function listModal(l, rerender) {
                 <option value="mat" ${listType(l) === 'mat' ? 'selected' : ''}>🍽️ Mat – sammen med handlelistene</option>
                 <option value="annet" ${listType(l) === 'annet' ? 'selected' : ''}>📋 Lister – under «Mer»</option>
               </select></label>
-             <label class="field"><span>Kode (valgfritt)</span>
-        <input type="password" inputmode="numeric" name="kode" maxlength="4" autocomplete="off"
-               placeholder="${harKode(l) ? 'satt – skriv ny for å endre' : 'fire siffer'}"></label>
-      <p class="hint">${
-        harKode(l)
-          ? 'Lista er skjult bak en kode. Skriv <b>0</b> i feltet for å fjerne koden.'
-          : 'Setter du en firesifret kode, må den tastes for å se innholdet. Fin til ønskelister. Den skjuler lista for andre som bruker appen, men den beskytter ikke dataene — se forklaringen når du lagrer.'
-      }</p>
-      <p class="hint">Lister som ikke handler om mat – pakkelister, utstyr, ting å gjøre på hytta – hører hjemme under «Mer → Lister». Da holder Mat-fanen seg til mat.</p>`
+             <p class="hint">Lister som ikke handler om mat – pakkelister, utstyr, ting å gjøre på hytta – hører hjemme under «Mer → Lister». Da holder Mat-fanen seg til mat.</p>`
       }
       <label class="toggle-line"><input type="checkbox" name="toPantry" ${l.toPantry ?? true ? 'checked' : ''}> Avhakede varer legges i «Hjemme»-lageret</label>
       <label class="toggle-line"><input type="checkbox" name="reusable" ${l.reusable ? 'checked' : ''}> ↺ Gjenbrukbar liste – varene blir stående, bare avhakingen nullstilles</label>
@@ -220,7 +222,7 @@ function listModal(l, rerender) {
           kodeFelt = await lagKode(tastet);
         }
 
-        const saved = upsert('lists', { ...l, ...kodeFelt, name, emoji, kind: f.kind.value, type, toPantry: f.toPantry.checked, reusable: f.reusable.checked, order: l.order ?? allLists().length });
+        const saved = upsert('lists', { ...l, ...kodeFelt, name, emoji, kind: f.kind.value, type, minnOm: f.minnOm.checked, toPantry: f.toPantry.checked, reusable: f.reusable.checked, order: l.order ?? allLists().length });
         if (tastet && tastet !== '0') {
           apne(saved.id);
           toast('🔒 Lista er skjult bak koden. Den skjuler for andre i appen, men beskytter ikke dataene.', 'ok');
