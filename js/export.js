@@ -625,3 +625,166 @@ export function exportEventsDialog(events, members = []) {
     },
   );
 }
+
+// ───────────────────────── dele som tekst ─────────────────────────
+
+/**
+ * Lista som ren tekst.
+ *
+ * SMS kan ikke bære en fil – det er en ren tekstkanal – så en HTML-fil kan
+ * bare sendes gjennom apper som flytter data, som iMessage og Messenger.
+ * Skal lista kunne sendes til hvem som helst, må den være tekst.
+ *
+ * Punktene står uten emoji, rett og slett fordi en liste er lettere å lese
+ * slik. Listenavnet beholder sin, selv om en emoji gjør at en ekte SMS deles
+ * i kortere biter – det koster ingenting på et norsk abonnement, og navnet
+ * er verdt å kjenne igjen.
+ */
+export function listToText(list, items) {
+  const apne = items.filter((x) => !x.done);
+  const gjort = items.filter((x) => x.done);
+  const linjer = [`${list.emoji || ''} ${list.name || 'Liste'}`.trim()];
+
+  if (apne.length) linjer.push('', ...apne.map((x) => `- ${x.name}`));
+  if (gjort.length) linjer.push('', `Allerede tatt (${gjort.length}):`, ...gjort.map((x) => `- ${x.name}`));
+  if (!items.length) linjer.push('', '(tom)');
+  return linjer.join('\n');
+}
+
+/** Legger teksten på utklippstavla. Virker også der deling ikke gjør det. */
+async function tilUtklipp(tekst) {
+  try {
+    await navigator.clipboard.writeText(tekst);
+    toast('📋 Kopiert', 'ok');
+  } catch {
+    toast('Fikk ikke kopiert. Marker teksten og kopier selv.', 'error');
+  }
+}
+
+/**
+ * Spør hvordan lista skal deles. Tekst først, fordi det er det som virker
+ * overalt – fila er for den som vil ha avkryssing og utskrift.
+ */
+export function delListe(list, items) {
+  const tekst = listToText(list, items);
+  const antall = items.filter((x) => !x.done).length;
+  // En lenke bærer hele lista i seg. Da ville koden på en skjult liste ikke
+  // vært verdt noe, så den deles ikke slik.
+  const skjult = !!list.kodeHash;
+
+  openModal(
+    `<div class="del-ark">
+      <h2 class="modal-title">Del «${esc(list.name || 'liste')}»</h2>
+      ${
+        skjult
+          ? ''
+          : `<button class="del-valg" data-del="lenke">
+        <span class="de">🔗</span>
+        <span class="dt"><b>Som lenke</b><small>Åpnes i nettleseren, med avkryssing. Virker i SMS. Mottakeren trenger ikke appen.</small></span>
+      </button>`
+      }
+      <button class="del-valg" data-del="tekst">
+        <span class="de">💬</span>
+        <span class="dt"><b>Som tekst</b><small>Virker i SMS, og i alle andre apper. ${antall} ${antall === 1 ? 'punkt' : 'punkter'}.</small></span>
+      </button>
+      <button class="del-valg" data-del="fil">
+        <span class="de">📄</span>
+        <span class="dt"><b>Som HTML-fil</b><small>Kan hakes av og skrives ut, men kan ikke sendes på SMS.</small></span>
+      </button>
+      <button class="del-valg" data-del="kopi">
+        <span class="de">📋</span>
+        <span class="dt"><b>Kopier teksten</b><small>Lim inn der du vil.</small></span>
+      </button>
+      ${skjult ? '<p class="hint">🔒 Lista er skjult bak en kode, så den kan ikke deles som lenke – lenka ville båret innholdet med seg.</p>' : ''}
+      <div class="modal-actions"><span class="spacer"></span><button class="btn ghost" data-close>Avbryt</button></div>
+    </div>`,
+    (rot, close) => {
+      rot.querySelector('[data-del=lenke]')?.addEventListener('click', async () => {
+        close();
+        let url;
+        try {
+          url = await lagLenke(list, items);
+        } catch {
+          return toast('Klarte ikke lage lenka.', 'error');
+        }
+        if (url.length > 2000) {
+          toast('Lista er lang, så lenka blir det også. Noen apper kan kutte den.', 'error');
+        }
+        if (navigator.share) {
+          try {
+            await navigator.share({ text: `${list.emoji || '📋'} ${list.name}\n${url}` });
+            return;
+          } catch (e) {
+            if (e?.name === 'AbortError') return;
+          }
+        }
+        await tilUtklipp(url);
+      });
+
+      rot.querySelector('[data-del=tekst]').onclick = async () => {
+        close();
+        // Ingen files og ingen url: da tilbyr telefonen også SMS
+        if (navigator.share) {
+          try {
+            await navigator.share({ text: tekst });
+            return;
+          } catch (e) {
+            if (e?.name === 'AbortError') return;
+          }
+        }
+        await tilUtklipp(tekst);
+      };
+      rot.querySelector('[data-del=fil]').onclick = () => {
+        close();
+        exportList(list, items);
+      };
+      rot.querySelector('[data-del=kopi]').onclick = async () => {
+        close();
+        await tilUtklipp(tekst);
+      };
+    },
+  );
+}
+
+// ───────────────────────── dele som lenke ─────────────────────────
+
+const tilB64 = (bytes) => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/**
+ * Pakker lista inn i selve adressen, etter firkanttegnet.
+ *
+ * Det som står etter # sendes aldri til noen tjener – heller ikke GitHub, som
+ * er vert for siden. Lista går derfor bare mellom deg og den som åpner lenka,
+ * og mottakeren trenger verken appen eller innlogging.
+ *
+ * Komprimeres med deflate der nettleseren kan det, ellers bare base64. Første
+ * tegn sier hvilken av delene det er, så `liste.html` vet hva den får.
+ */
+export async function lagLenke(list, items) {
+  const nyttelast = {
+    n: list.name || 'Liste',
+    e: list.emoji || '',
+    d: new Date().toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' }),
+    i: items.map((x) => ({ n: x.name, ...(x.done ? { d: 1 } : {}) })),
+  };
+  const data = new TextEncoder().encode(JSON.stringify(nyttelast));
+
+  let kode;
+  if (typeof CompressionStream === 'function') {
+    const cs = new CompressionStream('deflate-raw');
+    const w = cs.writable.getWriter();
+    w.write(data);
+    w.close();
+    kode = '1' + tilB64(new Uint8Array(await new Response(cs.readable).arrayBuffer()));
+  } else {
+    kode = '0' + tilB64(data);
+  }
+
+  // Bygges ut fra der appen faktisk ligger, så den virker også lokalt
+  const rot = location.href.replace(/[^/]*$/, '').replace(/#.*$/, '');
+  return `${rot}liste.html#${kode}`;
+}
