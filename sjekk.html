@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sjekk av Familieplan</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 16px 60px;
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f4f6f5; color: #16211d;
+  }
+  @media (prefers-color-scheme: dark) { body { background: #0f1513; color: #e7eeea; } }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .ing { color: #6b7a74; margin: 0 0 18px; font-size: 14px; }
+  .boks {
+    background: #fff; border: 1px solid #dde4e1; border-radius: 12px;
+    padding: 14px; margin-bottom: 14px;
+  }
+  @media (prefers-color-scheme: dark) { .boks { background: #171f1c; border-color: #26332e; } }
+  h2 { font-size: 15px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; color: #6b7a74; }
+  .rad { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; font-size: 14px; }
+  .rad + .rad { border-top: 1px solid rgba(128,128,128,.14); }
+  .ok { color: #1d7a52; }
+  .nei { color: #b3261e; font-weight: 600; }
+  .fil { font-family: ui-monospace, Menlo, monospace; font-size: 13px; word-break: break-all; }
+  .grunn { display: block; color: #b3261e; font-size: 12.5px; margin-top: 3px; }
+  .sum { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
+  .sum.bra { color: #1d7a52; }
+  .sum.dill { color: #b3261e; }
+  button {
+    appearance: none; border: 1px solid #1d5c46; background: #1d5c46; color: #fff;
+    font: inherit; font-weight: 600; padding: 11px 16px; border-radius: 10px; width: 100%;
+  }
+  pre {
+    background: rgba(128,128,128,.12); padding: 10px; border-radius: 8px;
+    font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 10px 0 0;
+  }
+  .vent { color: #6b7a74; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>Sjekk av Familieplan</h1>
+<p class="ing">Denne siden laster appens filer én etter én, uten å starte appen. Står appen fast på splash-skjermen, er det den røde linja her som er årsaken.</p>
+
+<div class="boks" id="fasit"><p class="vent">Sjekker …</p></div>
+<div class="boks" id="moduler"><h2>Filene appen trenger</h2><p class="vent">Sjekker …</p></div>
+<div class="boks" id="sw"><h2>Service worker</h2><p class="vent">Sjekker …</p></div>
+<div class="boks"><button id="kopier">Kopier hele rapporten</button><pre id="rapport" hidden></pre></div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const rot = location.href.replace(/[^/]*$/, '');
+const linjer = [];
+const logg = (t) => linjer.push(t);
+
+function rad(ok, fil, grunn) {
+  const d = document.createElement('div');
+  d.className = 'rad';
+  d.innerHTML = `<span class="${ok ? 'ok' : 'nei'}">${ok ? '✓' : '✗'}</span>` +
+    `<span><span class="fil">${fil}</span>${grunn ? `<span class="grunn">${grunn}</span>` : ''}</span>`;
+  return d;
+}
+
+// Vi leser fillista ut av sw.js, så siden tester nøyaktig det service workeren lover.
+// Står en fil i SHELL uten å finnes i repoet, feiler installasjonen av hele hurtiglageret.
+async function hentShell() {
+  const r = await fetch(rot + 'sw.js?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('fant ikke sw.js (' + r.status + ')');
+  const t = await r.text();
+  const m = t.match(/const SHELL\s*=\s*\[([\s\S]*?)\]/);
+  if (!m) throw new Error('fant ikke SHELL-lista i sw.js');
+  const v = (t.match(/const VERSION\s*=\s*['"]([^'"]+)['"]/) || [])[1] || '?';
+  const filer = [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
+  return { filer, versjon: v };
+}
+
+let shell = { filer: [], versjon: '?' };
+let feil = [];
+
+try {
+  shell = await hentShell();
+  logg(`sw.js VERSION = ${shell.versjon}, ${shell.filer.length} filer i SHELL`);
+} catch (e) {
+  feil.push({ fil: 'sw.js', grunn: e.message });
+  logg('sw.js: ' + e.message);
+}
+
+const boks = $('moduler');
+boks.innerHTML = '<h2>Filene appen trenger</h2>';
+
+for (const sti of shell.filer) {
+  const url = rot + sti.replace(/^\.\//, '');
+  let ok = true, grunn = '';
+
+  // 1. Finnes fila i det hele tatt?
+  try {
+    const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) { ok = false; grunn = `mangler i repoet (${r.status})`; }
+  } catch (e) { ok = false; grunn = 'kunne ikke hentes: ' + e.message; }
+
+  // 2. For js-filer: lar den seg laste, med alt den selv importerer?
+  //    app.js hoppes over med vilje — den ville startet appen oppå denne siden.
+  if (ok && /\.js$/.test(sti) && !/\/app\.js$/.test(sti)) {
+    try { await import(url + '?t=' + Date.now()); }
+    catch (e) { ok = false; grunn = String(e.message || e); }
+  }
+
+  if (!ok) { feil.push({ fil: sti, grunn }); logg(`FEIL ${sti}: ${grunn}`); }
+  boks.appendChild(rad(ok, sti, grunn));
+}
+
+// Oppsummering øverst, så svaret står først på en telefonskjerm.
+const f = $('fasit');
+if (!feil.length) {
+  f.innerHTML = `<p class="sum bra">Alle ${shell.filer.length} filene er på plass og lar seg laste.</p>
+    <p class="ing" style="margin:0">Da ligger ikke feilen i filene. Prøv «Tøm og last på nytt» nederst, eller send meg denne rapporten.</p>`;
+} else {
+  f.innerHTML = `<p class="sum dill">${feil.length} fil${feil.length > 1 ? 'er' : ''} stopper appen.</p>` +
+    '<p class="ing" style="margin:0 0 8px">Dette er grunnen til at appen står på splash-skjermen:</p>' +
+    feil.map((x) => `<p style="margin:0 0 6px"><span class="fil">${x.fil}</span><span class="grunn">${x.grunn}</span></p>`).join('');
+}
+
+// Service worker: hvilken versjon kjører egentlig på telefonen nå?
+const s = $('sw');
+s.innerHTML = '<h2>Service worker</h2>';
+if ('serviceWorker' in navigator) {
+  const regs = await navigator.serviceWorker.getRegistrations();
+  s.appendChild(rad(regs.length > 0, regs.length ? `${regs.length} registrert` : 'ingen registrert',
+    regs.length ? '' : 'appen er ikke installert som app her'));
+  const navn = await caches.keys();
+  s.appendChild(rad(navn.length > 0, 'hurtiglager: ' + (navn.join(', ') || 'tomt'), ''));
+  logg('service workers: ' + regs.length + ' · hurtiglager: ' + (navn.join(', ') || 'tomt'));
+  const b = document.createElement('button');
+  b.textContent = 'Tøm hurtiglager og avregistrer';
+  b.style.marginTop = '12px';
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Tømmer …';
+    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    for (const k of await caches.keys()) await caches.delete(k);
+    b.textContent = 'Tømt — åpne appen på nytt';
+  };
+  s.appendChild(b);
+} else {
+  s.appendChild(rad(false, 'nettleseren støtter ikke service worker', ''));
+}
+
+$('kopier').onclick = async () => {
+  const t = `Familieplan — sjekk ${new Date().toLocaleString('nb-NO')}\n` + linjer.join('\n');
+  $('rapport').hidden = false; $('rapport').textContent = t;
+  try { await navigator.clipboard.writeText(t); $('kopier').textContent = 'Kopiert'; }
+  catch { $('kopier').textContent = 'Merk teksten under og kopier'; }
+};
+</script>
+
+</body>
+</html>

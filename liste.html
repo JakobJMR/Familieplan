@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delt liste</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --bg: #f6f7f9; --kort: #fff; --blekk: #17212c; --dempet: #68747f;
+    --strek: #e2e7ec; --merke: #0e5c6b; --ok: #1b6240;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11171d; --kort: #19222b; --blekk: #e9eef3; --dempet: #9fadb9;
+            --strek: #2a3742; --merke: #5fc6d8; --ok: #7fcfa4; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--blekk);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: calc(20px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    -webkit-text-size-adjust: 100%;
+  }
+  .ark { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 2px; letter-spacing: -.02em; }
+  .dato { color: var(--dempet); font-size: .9rem; margin: 0 0 16px; }
+  .teller {
+    position: sticky; top: calc(env(safe-area-inset-top)); z-index: 2;
+    background: var(--bg); padding: 8px 0 10px; margin-bottom: 4px;
+    font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .teller.ferdig { color: var(--ok); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li { background: var(--kort); border: 1px solid var(--strek); border-radius: 12px; }
+  label {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  input { width: 24px; height: 24px; accent-color: var(--merke); flex: 0 0 auto; margin: 0; }
+  .n { flex: 1; overflow-wrap: anywhere; }
+  li.av { opacity: .45; }
+  li.av .n { text-decoration: line-through; }
+  .knapp {
+    margin-top: 22px; width: 100%; padding: 13px; font: inherit; font-weight: 600;
+    background: none; color: var(--dempet); border: 1px solid var(--strek);
+    border-radius: 12px; cursor: pointer; touch-action: manipulation;
+  }
+  footer { margin-top: 18px; color: var(--dempet); font-size: .82rem; text-align: center; line-height: 1.5; }
+  .feil { background: var(--kort); border: 1px solid var(--strek); border-radius: 12px; padding: 20px; }
+  .feil h1 { font-size: 1.2rem; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .knapp, .teller { display: none; }
+    li { break-inside: avoid; border-color: #ccc; }
+  }
+</style>
+</head>
+<body>
+<div class="ark" id="ark"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Lista ligger i adressens fragment – delen etter #. Den sendes aldri til
+  // noen tjener, verken GitHub eller andre, så innholdet går bare mellom den
+  // som deler og den som åpner.
+  function fraB64(s) {
+    const r = s.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(r + '='.repeat((4 - (r.length % 4)) % 4));
+    const ut = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) ut[i] = bin.charCodeAt(i);
+    return ut;
+  }
+
+  async function pakkOpp(nyttelast) {
+    const merke = nyttelast[0];
+    const data = fraB64(nyttelast.slice(1));
+    if (merke === '1') {
+      const ds = new DecompressionStream('deflate-raw');
+      const w = ds.writable.getWriter();
+      w.write(data);
+      w.close();
+      return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());
+    }
+    return new TextDecoder().decode(data);
+  }
+
+  const esc = (s) =>
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  function visFeil(tekst) {
+    document.getElementById('ark').innerHTML =
+      `<div class="feil"><h1>Fant ingen liste</h1><p class="dato">${esc(tekst)}</p>
+       <p>Be om lenka på nytt – den må være med hele veien, også delen etter firkanttegnet.</p></div>`;
+  }
+
+  function tegn(liste) {
+    const varer = Array.isArray(liste.i) ? liste.i : [];
+    const nokkel = 'delt-' + (location.hash.length) + '-' + varer.length;
+
+    document.getElementById('ark').innerHTML = `
+      <h1>${esc(liste.e || '')} ${esc(liste.n || 'Liste')}</h1>
+      <p class="dato">${varer.length} ${varer.length === 1 ? 'punkt' : 'punkter'}${liste.d ? ' &middot; delt ' + esc(liste.d) : ''}</p>
+      <p class="teller" id="teller"></p>
+      <ul>${varer
+        .map((v, i) => `<li><label><input type="checkbox" data-i="${i}"${v.d ? ' checked' : ''}><span class="n">${esc(v.n)}</span></label></li>`)
+        .join('')}</ul>
+      <button class="knapp" id="nullstill">&#8634; Nullstill avhakingen</button>
+      <footer>Delt fra Familiens dashbord.<br>Avhakingen din lagres bare i denne nettleseren.</footer>`;
+
+    const bokser = [].slice.call(document.querySelectorAll('input[type=checkbox]'));
+    const teller = document.getElementById('teller');
+
+    function les() {
+      try { return JSON.parse(localStorage.getItem(nokkel) || 'null'); } catch (e) { return null; }
+    }
+    function skriv() {
+      try {
+        localStorage.setItem(nokkel, JSON.stringify(bokser.map(function (b) { return b.checked; })));
+      } catch (e) { /* privat vindu – lista virker likevel */ }
+    }
+    function oppdater() {
+      let igjen = 0;
+      bokser.forEach(function (b) {
+        b.closest('li').classList.toggle('av', b.checked);
+        if (!b.checked) igjen++;
+      });
+      teller.textContent = igjen ? igjen + ' igjen' : '\u2705 Alt er haket av';
+      teller.classList.toggle('ferdig', !igjen);
+    }
+
+    const lagret = les();
+    if (lagret && lagret.length === bokser.length) bokser.forEach(function (b, i) { b.checked = lagret[i]; });
+    bokser.forEach(function (b) { b.addEventListener('change', function () { skriv(); oppdater(); }); });
+    document.getElementById('nullstill').addEventListener('click', function () {
+      bokser.forEach(function (b) { b.checked = false; });
+      skriv();
+      oppdater();
+    });
+    oppdater();
+  }
+
+  function last() {
+    const nyttelast = location.hash.slice(1);
+    if (!nyttelast) return visFeil('Lenka mangler selve lista.');
+    pakkOpp(nyttelast)
+      .then(function (json) { tegn(JSON.parse(json)); })
+      .catch(function () { visFeil('Lenka ser ut til å være forkortet eller skadet.'); });
+  }
+
+  // Hele innholdet ligger i fragmentet, så siden må tegnes på nytt hvis det
+  // endrer seg – et bytte av fragment laster ikke siden om igjen av seg selv.
+  window.addEventListener('hashchange', last);
+  last();
+})();
+</script>
+</body>
+</html>
