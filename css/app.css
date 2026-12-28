@@ -1059,3 +1059,17 @@ input[type=date], input[type=time] {
   75% { transform: translateX(7px); }
 }
 @media (prefers-reduced-motion: reduce) { .laast-form.rist { animation: none; } }
+
+/* Valg av delemåte */
+.del-ark { display: flex; flex-direction: column; gap: 8px; }
+.del-valg {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--radius-s); font: inherit; color: var(--ink);
+  cursor: pointer; touch-action: manipulation;
+}
+.del-valg:active { background: var(--line); }
+.del-valg .de { font-size: 1.5rem; flex: 0 0 auto; }
+.del-valg .dt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.del-valg .dt b { font-size: 1rem; }
+.del-valg .dt small { color: var(--ink-3); font-size: .84rem; line-height: 1.35; }
